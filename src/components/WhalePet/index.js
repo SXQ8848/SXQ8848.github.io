@@ -1,5 +1,5 @@
-import React, { useEffect, useId, useRef, useState } from 'react';
-import useBaseUrl from '@docusaurus/useBaseUrl';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
+import WhaleArt from './WhaleArt';
 import styles from './styles.module.css';
 
 const STORAGE_KEY = 'sxq-whale-pet-v1';
@@ -34,16 +34,7 @@ function constrain(point, viewport, minimized) {
   };
 }
 
-// Reference and creator credits are recorded alongside the local artwork.
-function Whale({ still = false }) {
-  const imageUrl = useBaseUrl('/img/whale-pet/deepseek-girl.webp');
-  return (
-    <span className={`${styles.whale} ${still ? styles.still : ''}`} aria-hidden="true">
-      <span className={styles.shadow} />
-      <img className={styles.characterImage} src={imageUrl} alt="" draggable={false} width="458" height="528" />
-    </span>
-  );
-}
+const IDLE_DELAY = 20000;
 
 export default function WhalePet() {
   const [ready, setReady] = useState(false);
@@ -53,12 +44,72 @@ export default function WhalePet() {
   const [message, setMessage] = useState(null);
   const [happy, setHappy] = useState(false);
   const [dragging, setDragging] = useState(false);
+  const [landing, setLanding] = useState(false);
+  const [idleAction, setIdleAction] = useState('');
   const [paused, setPaused] = useState(false);
   const drag = useRef(null);
+  const pet = useRef(null);
+  const holdTimer = useRef(null);
+  const nextIdle = useRef(0);
   const suppressClick = useRef(false);
   const messageIndex = useRef(0);
   const reactionTimer = useRef(null);
   const greetingId = useId();
+
+  const release = useCallback((animate) => {
+    clearTimeout(holdTimer.current);
+    const held = drag.current;
+    if (!held) return;
+    drag.current = null;
+    setDragging(false);
+    setLanding(animate && held.lifted);
+    if (held.target.hasPointerCapture(held.id)) held.target.releasePointerCapture(held.id);
+  }, []);
+
+  useEffect(() => {
+    const cancel = () => release(false);
+    const onVisibility = () => { if (document.hidden) cancel(); };
+    window.addEventListener('blur', cancel);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      clearTimeout(holdTimer.current);
+      window.removeEventListener('blur', cancel);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [release]);
+
+  useEffect(() => {
+    if (!landing) return undefined;
+    const timer = setTimeout(() => setLanding(false), 420);
+    return () => clearTimeout(timer);
+  }, [landing]);
+
+  useEffect(() => {
+    setIdleAction('');
+    if (!ready || minimized || paused || dragging) return undefined;
+    const root = pet.current;
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let timer;
+    function restart() {
+      clearTimeout(timer);
+      setIdleAction('');
+      if (!motion.matches) timer = setTimeout(perform, IDLE_DELAY);
+    }
+    function perform() {
+      if (drag.current || document.hidden) { restart(); return; }
+      setIdleAction(nextIdle.current++ % 2 === 0 ? 'stretch' : 'doze');
+      timer = setTimeout(restart, 3000);
+    }
+    const inputs = ['pointerdown', 'click', 'keydown', 'focusin'];
+    inputs.forEach((type) => root.addEventListener(type, restart, true));
+    motion.addEventListener('change', restart);
+    restart();
+    return () => {
+      clearTimeout(timer);
+      inputs.forEach((type) => root.removeEventListener(type, restart, true));
+      motion.removeEventListener('change', restart);
+    };
+  }, [ready, minimized, paused, dragging]);
 
   useEffect(() => {
     const screen = { width: window.innerWidth, height: window.innerHeight };
@@ -117,6 +168,8 @@ export default function WhalePet() {
   }, [message]);
 
   const toggleMinimized = () => {
+    release(false);
+    setLanding(false);
     const next = !minimized;
     const delta = petSize(viewport.width, minimized) - petSize(viewport.width, next);
     setPosition((point) => constrain({ x: point.x + delta, y: point.y + delta }, viewport, next));
@@ -135,11 +188,25 @@ export default function WhalePet() {
     reactionTimer.current = setTimeout(() => setHappy(false), 700);
   };
 
+  const lift = () => {
+    const held = drag.current;
+    if (!held || held.lifted) return;
+    clearTimeout(holdTimer.current);
+    held.lifted = true;
+    suppressClick.current = true;
+    setHappy(false);
+    setIdleAction('');
+    setMessage(null);
+    setDragging(true);
+  };
+
   const startDrag = (event) => {
-    if (event.button !== 0 || !event.isPrimary) return;
+    if (event.button !== 0 || !event.isPrimary || drag.current) return;
+    setLanding(false);
     suppressClick.current = false;
-    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, origin: position, moved: false };
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, origin: position, target: event.currentTarget, lifted: false };
     event.currentTarget.setPointerCapture(event.pointerId);
+    holdTimer.current = setTimeout(lift, 180);
   };
 
   const moveDrag = (event) => {
@@ -147,19 +214,14 @@ export default function WhalePet() {
     if (!current || current.id !== event.pointerId) return;
     const dx = event.clientX - current.x;
     const dy = event.clientY - current.y;
-    if (!current.moved && Math.hypot(dx, dy) < 5) return;
-    current.moved = true;
-    suppressClick.current = true;
-    setDragging(true);
-    setMessage(null);
+    if (!current.lifted && Math.hypot(dx, dy) < 5) return;
+    lift();
     setPosition(constrain({ x: current.origin.x + dx, y: current.origin.y + dy }, viewport, minimized));
   };
 
   const finishDrag = (event) => {
     if (drag.current?.id !== event.pointerId) return;
-    drag.current = null;
-    setDragging(false);
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+    release(event.type === 'pointerup');
   };
 
   const onKeyDown = (event) => {
@@ -180,13 +242,15 @@ export default function WhalePet() {
 
   return (
     <aside
+      ref={pet}
+      data-pose={dragging ? 'carried' : landing ? 'landing' : idleAction || 'rest'}
       aria-label="DeepSeek 鲸鱼娘桌宠"
-      className={`${styles.pet} ${paused ? styles.paused : ''} ${dragging ? styles.dragging : ''}`}
+      className={`${styles.pet} ${paused ? styles.paused : ''}`}
       style={{ left: position.x, top: position.y, width: size, height: size }}
     >
       {minimized ? (
         <button className={styles.restore} onClick={toggleMinimized} aria-label="唤醒小鲸桌宠" title="唤醒小鲸">
-          <Whale still />
+          <WhaleArt still />
         </button>
       ) : (
         <>
@@ -202,7 +266,7 @@ export default function WhalePet() {
             aria-label="和小鲸互动，可拖动或用方向键移动"
             aria-describedby={message ? greetingId : undefined}
             aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Escape"
-            title="点点我 · 拖动换位置 · 方向键也能移动"
+            title="轻点打招呼 · 按住拎起并拖动 · 方向键移动"
             onClick={greet}
             onKeyDown={onKeyDown}
             onPointerDown={startDrag}
@@ -211,7 +275,7 @@ export default function WhalePet() {
             onPointerCancel={finishDrag}
             onLostPointerCapture={finishDrag}
           >
-            <span className={`${styles.characterArt} ${happy ? styles.happy : ''}`}><Whale /></span>
+            <span className={`${styles.characterArt} ${happy ? styles.happy : ''}`}><WhaleArt paused={paused} /></span>
             <span className={styles.name}>DeepSeek 鲸鱼娘</span>
           </button>
           <button className={styles.minimize} onClick={toggleMinimized} aria-label="收起小鲸桌宠" title="收起小鲸">−</button>
