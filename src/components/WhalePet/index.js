@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import WhaleArt from './WhaleArt';
+import useCompanionLife from './useCompanionLife';
 import styles from './styles.module.css';
 
 const STORAGE_KEY = 'sxq-whale-pet-v1';
@@ -34,8 +35,6 @@ function constrain(point, viewport, minimized) {
   };
 }
 
-const IDLE_DELAY = 20000;
-
 export default function WhalePet() {
   const [ready, setReady] = useState(false);
   const [minimized, setMinimized] = useState(false);
@@ -45,16 +44,19 @@ export default function WhalePet() {
   const [happy, setHappy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [landing, setLanding] = useState(false);
-  const [idleAction, setIdleAction] = useState('');
   const [paused, setPaused] = useState(false);
   const drag = useRef(null);
   const pet = useRef(null);
   const holdTimer = useRef(null);
-  const nextIdle = useRef(0);
   const suppressClick = useRef(false);
   const messageIndex = useRef(0);
   const reactionTimer = useRef(null);
   const greetingId = useId();
+  const life = useCompanionLife({
+    active: ready && !minimized && !paused && !dragging && !landing,
+    pet, drag, viewport, constrain, setPosition, setMessage,
+  });
+  const pose = dragging ? 'carried' : landing ? 'landing' : life.pose || 'rest';
 
   const release = useCallback((animate) => {
     clearTimeout(holdTimer.current);
@@ -83,33 +85,6 @@ export default function WhalePet() {
     const timer = setTimeout(() => setLanding(false), 420);
     return () => clearTimeout(timer);
   }, [landing]);
-
-  useEffect(() => {
-    setIdleAction('');
-    if (!ready || minimized || paused || dragging) return undefined;
-    const root = pet.current;
-    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let timer;
-    function restart() {
-      clearTimeout(timer);
-      setIdleAction('');
-      if (!motion.matches) timer = setTimeout(perform, IDLE_DELAY);
-    }
-    function perform() {
-      if (drag.current || document.hidden) { restart(); return; }
-      setIdleAction(nextIdle.current++ % 2 === 0 ? 'stretch' : 'doze');
-      timer = setTimeout(restart, 3000);
-    }
-    const inputs = ['pointerdown', 'click', 'keydown', 'focusin'];
-    inputs.forEach((type) => root.addEventListener(type, restart, true));
-    motion.addEventListener('change', restart);
-    restart();
-    return () => {
-      clearTimeout(timer);
-      inputs.forEach((type) => root.removeEventListener(type, restart, true));
-      motion.removeEventListener('change', restart);
-    };
-  }, [ready, minimized, paused, dragging]);
 
   useEffect(() => {
     const screen = { width: window.innerWidth, height: window.innerHeight };
@@ -195,7 +170,11 @@ export default function WhalePet() {
     held.lifted = true;
     suppressClick.current = true;
     setHappy(false);
-    setIdleAction('');
+    // The illustrated belt is at 50% across and 58% down the square pose frame.
+    const bounds = held.target.getBoundingClientRect();
+    const artHeight = held.target.firstElementChild.getBoundingClientRect().height;
+    held.origin = { x: held.x - bounds.width * .5, y: held.y - artHeight * .58 };
+    setPosition(constrain(held.origin, viewport, false));
     setMessage(null);
     setDragging(true);
   };
@@ -243,7 +222,8 @@ export default function WhalePet() {
   return (
     <aside
       ref={pet}
-      data-pose={dragging ? 'carried' : landing ? 'landing' : idleAction || 'rest'}
+      data-pose={pose}
+      data-facing={life.facing}
       aria-label="DeepSeek 鲸鱼娘桌宠"
       className={`${styles.pet} ${paused ? styles.paused : ''}`}
       style={{ left: position.x, top: position.y, width: size, height: size }}
@@ -266,7 +246,7 @@ export default function WhalePet() {
             aria-label="和小鲸互动，可拖动或用方向键移动"
             aria-describedby={message ? greetingId : undefined}
             aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Escape"
-            title="轻点打招呼 · 按住拎起并拖动 · 方向键移动"
+            title="轻点打招呼 · 按住腰拎起 · 在旁边来回晃鼠标逗她"
             onClick={greet}
             onKeyDown={onKeyDown}
             onPointerDown={startDrag}
@@ -275,7 +255,7 @@ export default function WhalePet() {
             onPointerCancel={finishDrag}
             onLostPointerCapture={finishDrag}
           >
-            <span className={`${styles.characterArt} ${happy ? styles.happy : ''}`}><WhaleArt paused={paused} /></span>
+            <span className={`${styles.characterArt} ${happy ? styles.happy : ''}`}><WhaleArt paused={paused} pose={pose} /></span>
             <span className={styles.name}>DeepSeek 鲸鱼娘</span>
           </button>
           <button className={styles.minimize} onClick={toggleMinimized} aria-label="收起小鲸桌宠" title="收起小鲸">−</button>

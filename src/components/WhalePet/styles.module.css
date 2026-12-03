@@ -58,7 +58,7 @@
   height: 100%;
   object-fit: contain;
   object-position: center bottom;
-  animation: sway 3.6s ease-in-out infinite;
+  animation: breathe 3.6s ease-in-out infinite;
   transform-origin: 50% 95%;
   pointer-events: none;
   -webkit-user-drag: none;
@@ -192,48 +192,75 @@
   transform: translate(var(--look-x, 0px), var(--look-y, 0px));
   transition: transform 90ms ease-out;
 }
-.lid { opacity: 0; }
-.leftBoot { transform-origin: 171px 467px; }
-.rightBoot { transform-origin: 258px 466px; }
-.pet[data-pose='carried'] .character { cursor: grabbing; }
-.pet[data-pose='carried'] .characterImage {
-  transform-origin: 50% 12%;
-  animation: wriggle .58s ease-in-out infinite;
+.joint { transition: transform .22s ease-out; }
+.lid {
+  transform-box: fill-box;
+  transform-origin: center top;
+  transform: scaleY(0);
+  animation: blink 8.9s linear infinite;
 }
-.pet[data-pose='carried'] .leftBoot,
-.pet[data-pose='carried'] .rightBoot { animation: kick .36s ease-in-out infinite alternate; }
-.pet[data-pose='carried'] .rightBoot { animation-delay: -.36s; }
+.poseWindow {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -50% 0;
+  height: 100%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  transform-origin: 50% 94%;
+}
+.poseWindow[hidden] { display: none; }
+.poseSheet {
+  display: block;
+  width: 300%;
+  height: 200%;
+  max-width: none;
+  pointer-events: none;
+}
+.pet[data-pose='carried'] .character { cursor: grabbing; }
+.pet[data-pose='carried'] .poseWindow {
+  transform-origin: 50% 58%;
+  animation: wriggle 1.24s ease-in-out infinite;
+}
+.pet[data-pose='carried'] .poseSheet { animation: protest 1.24s steps(1, end) infinite; }
 .pet[data-pose='carried'] .shadow { animation: none; transform: scaleX(.55); opacity: .3; }
 .pet[data-pose='landing'] .characterImage { animation: land .42s ease-out both; }
-.pet[data-pose='stretch'] .characterImage { animation: stretch 3s ease-in-out; }
-.pet[data-pose='doze'] .characterImage { animation: nod 3s ease-in-out; }
-.pet[data-pose='doze'] .lid { animation: closeEyes 3s ease-in-out; }
+.pet[data-pose='sit'] .poseSheet { transform: translateX(-66.666667%); }
+.pet[data-pose='sit'] .poseWindow { animation: settle 6.5s ease-in-out both; }
+.pet[data-pose='wave'] .poseSheet { transform: translate(-66.666667%, -50%); }
+.pet[data-pose='wave'] .poseWindow { animation: beckon .78s ease-in-out infinite alternate; }
+.pet:is([data-pose='walk'], [data-pose='chase']) .poseSheet {
+  transform: translateY(-50%);
+  animation: footsteps .57s steps(1, end) infinite;
+}
+.pet:is([data-pose='walk'], [data-pose='chase']) .poseWindow { animation: stride .285s ease-in-out infinite alternate; }
+.pet:is([data-pose='walk'], [data-pose='chase'])[data-facing='right'] .poseWindow { scale: -1 1; }
+.pet[data-pose='chase'] .poseSheet { animation-duration: .38s; }
+.pet[data-pose='chase'] .poseWindow { animation-duration: .19s; }
 
 @keyframes wriggle {
-  0%, 100% { transform: translateY(-8px) rotate(-6deg); }
-  50% { transform: translateY(-10px) rotate(7deg); }
+  0%, 45%, 100% { transform: rotate(2deg); }
+  58% { transform: rotate(-8deg) scale(1.015,.99); }
+  73% { transform: rotate(5deg); }
+  87% { transform: rotate(-3deg); }
 }
-@keyframes kick { from { transform: rotate(-13deg); } to { transform: rotate(13deg); } }
+@keyframes protest { 0%, 84%, 100% { transform: none; } 47% { transform: translateX(-33.333333%); } }
+@keyframes footsteps { 0%, 100% { transform: translateY(-50%); } 50% { transform: translate(-33.333333%, -50%); } }
+@keyframes stride { from { transform: translateY(0) rotate(-1deg); } to { transform: translateY(-3px) rotate(1deg); } }
+@keyframes beckon { from { transform: rotate(-3deg); } to { transform: translateY(-2px) rotate(3deg); } }
+@keyframes settle { 0%, 100% { transform: scale(.98,.92); } 15%, 62% { transform: scale(.94,.88) rotate(1deg); } 40%, 83% { transform: scale(.94,.9); } }
 @keyframes land {
   0% { transform: translateY(-8px); }
   42% { transform: scale(1.05, .94); }
   72% { transform: scale(.99, 1.025); }
   100% { transform: none; }
 }
-@keyframes stretch {
-  25%, 40% { transform: translateY(-5px) scale(.96, 1.055) rotate(-5deg); }
-  68% { transform: translateY(-3px) rotate(4deg); }
-}
-@keyframes nod {
-  32%, 55% { transform: translateY(2px) scale(1.015, .965) rotate(7deg); }
-  73% { transform: translateY(-3px) rotate(-3deg); }
-}
-@keyframes closeEyes {
-  0%, 22%, 68%, 100% { opacity: 0; }
-  27%, 63% { opacity: 1; }
+@keyframes blink {
+  0%, 40%, 43%, 88%, 91%, 94%, 97%, 100% { transform: scaleY(0); }
+  41.5%, 89.5%, 95.5% { transform: scaleY(1); }
 }
 
-@keyframes sway { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-4px) rotate(1deg); } }
+@keyframes breathe { 0%, 100% { transform: scale(1,1); } 50% { transform: scale(.994,1.012) rotate(.45deg); } }
 @keyframes shadow { 0%, 100% { transform: scaleX(1); opacity: 0.17; } 50% { transform: scaleX(0.85); opacity: 0.1; } }
 @keyframes happy { 0%, 100% { transform: rotate(0); } 35% { transform: translateY(-12px) rotate(-8deg); } 65% { transform: translateY(-5px) rotate(6deg); } }
 @keyframes bubbleIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
@@ -245,7 +272,7 @@
 @media (prefers-reduced-motion: reduce) {
   .pet *, .pet *::before, .pet *::after { animation: none !important; transition: none !important; }
   .iris { transform: none; }
-  .pet[data-pose='carried'] .characterImage { transform: translateY(-4px); }
+  .joint { transform: none !important; }
 }
 
 @media print { .pet { display: none; } }
