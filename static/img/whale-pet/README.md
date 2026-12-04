@@ -7,9 +7,17 @@
 - 网页文件：`deepseek-girl.webp`（458 × 528，约 225 KiB）。由内置图像编辑工具基于参考图去除白底与地面阴影，输出透明 PNG，再按桌面显示高度的三倍缩小并编码为无损 WebP；保留透明背景，缩小后的图像未再做有损压缩。网页使用 CSS 轻摆与点击跳跃动画，形象来源链接也显示在桌宠气泡内。
 - 这是社区拟人角色，不表示 DeepSeek 官方合作或背书。素材作者与来源如上，不纳入网站代码的许可声明。
 
-## 桌宠动作图
+## 分层角色与坐姿
 
-`poses.webp`（1080 × 720）由内置图像工具参考站立立绘绘制，再导出为透明 WebP。上排依次是垂手悬空、挣扎踢腿、坐下休息，下排是两步走路和挥手。两张悬空图以腰带为支点，两张步态图共用脚底基线。
+`puppet.webp` 是以站立立绘和用户提供的漫画为参考、用内置图像工具绘制的透明部件图。上排依次为睁眼、眨眼、鼓腮的头部，中排为后发、衣裙、尾巴，下排为垂下的手臂、腿、挥手的手臂。运行时按肩、肘、髋、膝和后颈位置组合。拖动采用后颈支点，尾巴和发梢延迟回摆。
+
+`sitting.webp` 取自下方动作图的坐姿格。收起时的小图标使用 `deepseek-girl.webp`。
+
+绘制要求：保留蓝色鲸耳、发带、长发、女仆裙及围裙鲸鱼图案。按三行三列绘制互不粘连的透明部件。三种表情共用同一头部轮廓，肩与髋处留出旋转时所需的遮挡区域。自然下垂的手臂从肩头画至指尖，腿从大腿画至鞋尖。
+
+## 原始动作图
+
+`poses.webp`（1080 × 720）是早期绘制的动作图，保留作素材来源。其中上排第三格用于现版坐姿。
 
 动作图提示词要点：Use the standing whale girl as the identity and costume reference. Draw a transparent 3 × 2 full-body animation sheet, consistent head size, clean gutters, no human hands, text or floor. Top row: held at the waist with arms and legs dangling and a surprised face; same waist anchor, pouting and kicking in protest; sitting with eyes closed and hands in lap. Bottom row: two alternating walking steps and a friendly wave. Preserve the fin ears, blue hair, whale tail, maid headband, navy dress and whale apron.
 

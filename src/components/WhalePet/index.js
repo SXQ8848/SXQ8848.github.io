@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
-import WhaleArt from './WhaleArt';
+import WhaleArt, { PUPPET } from './WhaleArt';
 import useCompanionLife from './useCompanionLife';
 import styles from './styles.module.css';
 
@@ -56,7 +56,7 @@ export default function WhalePet() {
     active: ready && !minimized && !paused && !dragging && !landing,
     pet, drag, viewport, constrain, setPosition, setMessage,
   });
-  const pose = dragging ? 'carried' : landing ? 'landing' : life.pose || 'rest';
+  const pose = dragging ? 'carried' : landing ? 'landing' : life.pose || (happy ? 'greet' : 'rest');
 
   const release = useCallback((animate) => {
     clearTimeout(holdTimer.current);
@@ -170,10 +170,12 @@ export default function WhalePet() {
     held.lifted = true;
     suppressClick.current = true;
     setHappy(false);
-    // The illustrated belt is at 50% across and 58% down the square pose frame.
-    const bounds = held.target.getBoundingClientRect();
-    const artHeight = held.target.firstElementChild.getBoundingClientRect().height;
-    held.origin = { x: held.x - bounds.width * .5, y: held.y - artHeight * .58 };
+    const art = held.target.firstElementChild.getBoundingClientRect();
+    const scale = Math.min(art.width / PUPPET.width, art.height / PUPPET.height);
+    // Match the SVG's xMidYMax alignment, including its empty side margins.
+    const neckX = (art.width - PUPPET.width * scale) / 2 + PUPPET.neckX * scale;
+    const neckY = art.height - (PUPPET.height - PUPPET.neckY) * scale;
+    held.origin = { x: held.x - neckX, y: held.y - neckY };
     setPosition(constrain(held.origin, viewport, false));
     setMessage(null);
     setDragging(true);
@@ -246,7 +248,7 @@ export default function WhalePet() {
             aria-label="和小鲸互动，可拖动或用方向键移动"
             aria-describedby={message ? greetingId : undefined}
             aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Escape"
-            title="轻点打招呼 · 按住腰拎起 · 在旁边来回晃鼠标逗她"
+            title="轻点打招呼 · 按住后颈拎起 · 在旁边来回晃鼠标逗她"
             onClick={greet}
             onKeyDown={onKeyDown}
             onPointerDown={startDrag}
@@ -255,7 +257,7 @@ export default function WhalePet() {
             onPointerCancel={finishDrag}
             onLostPointerCapture={finishDrag}
           >
-            <span className={`${styles.characterArt} ${happy ? styles.happy : ''}`}><WhaleArt paused={paused} pose={pose} /></span>
+            <span className={styles.characterArt}><WhaleArt paused={paused} pose={pose} facing={life.facing} talking={Boolean(message) || happy} /></span>
             <span className={styles.name}>DeepSeek 鲸鱼娘</span>
           </button>
           <button className={styles.minimize} onClick={toggleMinimized} aria-label="收起小鲸桌宠" title="收起小鲸">−</button>
