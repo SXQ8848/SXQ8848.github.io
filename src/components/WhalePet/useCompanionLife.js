@@ -31,14 +31,16 @@ export default function useCompanionLife({ active, pet, drag, viewport, constrai
       if (!document.hidden && !preference.matches) timer = setTimeout(idle, QUIET_MS);
     };
     function walk(chase) {
+      const rising = activity === 'sit';
       stop();
       const rect = root.getBoundingClientRect();
       let point = { x: rect.left, y: rect.top };
       const direction = point.x + rect.width / 2 > viewport.width / 2 ? -1 : 1;
       const destination = constrain({ x: point.x + direction * 82, y: point.y }, viewport, false);
       let previous = performance.now();
+      const firstStep = previous + (rising ? 500 : 0);
       let distanceLeft = chase ? 130 : 82;
-      const deadline = previous + (chase ? 2400 : 1850);
+      const deadline = firstStep + (chase ? 2400 : 2100);
       activity = chase ? 'chase' : 'walk';
       setPose(activity);
       function step(now) {
@@ -47,8 +49,10 @@ export default function useCompanionLife({ active, pet, drag, viewport, constrai
         const dy = chase ? cursor.y - point.y - rect.height / 2 : destination.y - point.y;
         const distance = Math.hypot(dx, dy);
         const gap = chase ? rect.width * .7 + 8 : 0;
-        const speed = chase ? 95 : 54;
-        const stride = Math.min(distanceLeft, Math.max(0, distance - gap), Math.min(now - previous, 55) * speed / 1000);
+        const acceleration = Math.max(0, Math.min(1, (now - firstStep) / 280, (deadline - now) / 240));
+        const remaining = Math.min(distanceLeft, Math.max(0, distance - gap));
+        const speed = Math.min(chase ? 95 : 54, Math.sqrt(2 * 160 * remaining)) * acceleration;
+        const stride = Math.min(remaining, Math.min(now - previous, 55) * speed / 1000);
         previous = now;
         if (stride > 0.01) {
           const target = constrain({ x: point.x + stride * dx / distance, y: point.y + stride * dy / distance }, viewport, false);

@@ -2,12 +2,13 @@ import React, { useId, useRef } from 'react';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import styles from './styles.module.css';
 import usePuppetMotion from './usePuppetMotion';
+import { KNEE, ANKLE } from './posture';
 
 // Locations in the transparent part sheet. Each part has artwork under its joint.
 const parts = {
   face: [0, 0, 418, 416], blink: [418, 0, 418, 416], pout: [836, 0, 418, 416],
   hair: [2, 423, 414, 400], dress: [422, 435, 413, 357], tail: [864, 446, 385, 348],
-  arm: [145, 848, 142, 396], leg: [526, 846, 203, 400], wave: [894, 854, 321, 266],
+  arm: [145, 848, 142, 396], leg: [526, 846, 203, 400],
 };
 const eyes = [
   { opening: 'M139 278Q140 259 160 255Q176 252 184 266Q193 285 182 297Q164 306 148 297Q139 291 139 278Z',
@@ -19,11 +20,10 @@ export const PUPPET = { width: 458, height: 528, neckX: 223, neckY: 249 };
 
 export default function WhaleArt({ still = false, paused = false, pose = 'rest', facing = 'left', talking = false }) {
   const atlas = useBaseUrl('/img/whale-pet/puppet.webp');
-  const seated = useBaseUrl('/img/whale-pet/sitting.webp');
   const thumbnail = useBaseUrl('/img/whale-pet/deepseek-girl.webp');
   const prefix = 'kw' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const root = useRef(null);
-  usePuppetMotion(root, { pose, facing, talking, active: !still && !paused && pose !== 'sit' });
+  usePuppetMotion(root, { pose, facing, talking, active: !still && !paused });
   const id = (name) => prefix + '-' + name;
   const clip = (name) => 'url(#' + id(name) + ')';
   const piece = (name, x, y, width, height) => <use href={'#' + id(name)} {...{ x, y, width, height }} />;
@@ -45,13 +45,21 @@ export default function WhaleArt({ still = false, paused = false, pose = 'rest',
       </g>
     </g>;
   }
+  function shoe(side) {
+    // The shoes stay in front of the spreading hem as the knees fold behind it.
+    return <g transform={`translate(${side === 'L' ? 193 : 253} 418)`}>
+      <g data-bone={'shoe' + side}>
+        <g transform={side === 'R' ? 'scale(-1 1)' : undefined} clipPath={clip('shoe')}>
+          {piece('leg', -31, -6, 62, 97)}
+        </g>
+      </g>
+    </g>;
+  }
   return (
     <span className={styles.whale} aria-hidden="true">
       <span className={styles.shadow} />
       {still ? <img className={styles.thumbnail} src={thumbnail} alt="" draggable={false} /> :
-        <>
-          {pose === 'sit' && <img className={styles.seated} src={seated} alt="" draggable={false} />}
-          <svg ref={root} className={styles.characterImage} style={pose === 'sit' ? { display: 'none' } : undefined}
+          <svg ref={root} className={styles.characterImage}
             viewBox="0 0 458 528" preserveAspectRatio="xMidYMax meet" focusable="false">
             <defs>
               <image id={id('atlas')} href={atlas} width="1254" height="1254" />
@@ -59,12 +67,13 @@ export default function WhaleArt({ still = false, paused = false, pose = 'rest',
                 <use href={'#' + id('atlas')} />
               </symbol>)}
               {['arm', 'leg'].map(name => {
-                const joint = name === 'arm' ? 39 : 43;
+                const joint = name === 'arm' ? 39 : KNEE;
                 return <React.Fragment key={name}>
                   <clipPath id={id(name + 'Upper')}><rect x="-36" y="-10" width="72" height={joint + 12} /></clipPath>
-                  <clipPath id={id(name + 'Lower')}><rect x="-36" y={joint - 3} width="72" height="90" /></clipPath>
+                  <clipPath id={id(name + 'Lower')}><rect x="-36" y={joint - 3} width="72" height={name === 'leg' ? ANKLE - joint + 6 : 90} /></clipPath>
                 </React.Fragment>;
               })}
+              <clipPath id={id('shoe')}><rect x="-36" y="66" width="72" height="32" /></clipPath>
               <clipPath id={id('expression')}><ellipse cx="213" cy="280" rx="95" ry="64" /></clipPath>
               {eyes.map((e,i) => <React.Fragment key={i}>
                 <clipPath id={id('eye'+i)}><path d={e.opening} /></clipPath>
@@ -76,10 +85,10 @@ export default function WhaleArt({ still = false, paused = false, pose = 'rest',
               <g data-bone="torso">
                 <g data-bone="tail">{piece('tail', 254, 314, 175, 159)}</g>
                 {limb('L', true)}{limb('R', true)}
-                {piece('dress', 88, 252, 274, 209)}
+                <g data-bone="dress">{piece('dress', 88, 252, 274, 209)}</g>
+                {shoe('L')}{shoe('R')}
                 {limb('L', false)}
-                <g visibility={pose === 'wave' || pose === 'greet' ? 'hidden' : undefined}>{limb('R', false)}</g>
-                <g visibility={pose === 'wave' || pose === 'greet' ? undefined : 'hidden'}><g data-bone="wave">{piece('wave', 265, 253, 98, 82)}</g></g>
+                {limb('R', false)}
               </g>
               <g data-bone="head">
                 <g transform="translate(58 -4) scale(.79)">
@@ -96,8 +105,7 @@ export default function WhaleArt({ still = false, paused = false, pose = 'rest',
                 </g>
               </g>
             </g>
-          </svg>
-        </>}
+          </svg>}
     </span>
   );
 }
