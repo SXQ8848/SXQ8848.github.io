@@ -3,6 +3,7 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
 import styles from './styles.module.css';
 import usePuppetMotion from './usePuppetMotion';
 import { KNEE, ANKLE } from './posture';
+import { WalkingArt } from './WalkingArt';
 
 // Locations in the transparent part sheet. Each part has artwork under its joint.
 const parts = {
@@ -18,12 +19,12 @@ const eyes = [
 ];
 export const PUPPET = { width: 458, height: 528, neckX: 223, neckY: 249 };
 
-export default function WhaleArt({ still = false, paused = false, pose = 'rest', facing = 'left', talking = false }) {
+export default function WhaleArt({ still = false, paused = false, pose = 'rest', travel, talking = false }) {
   const atlas = useBaseUrl('/img/whale-pet/puppet.webp');
   const thumbnail = useBaseUrl('/img/whale-pet/deepseek-girl.webp');
   const prefix = 'kw' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const root = useRef(null);
-  usePuppetMotion(root, { pose, facing, talking, active: !still && !paused });
+  usePuppetMotion(root, { pose, travel, talking, active: !still && !paused });
   const id = (name) => prefix + '-' + name;
   const clip = (name) => 'url(#' + id(name) + ')';
   const piece = (name, x, y, width, height) => <use href={'#' + id(name)} {...{ x, y, width, height }} />;
@@ -34,7 +35,7 @@ export default function WhaleArt({ still = false, paused = false, pose = 'rest',
     const y = isLeg ? 418 : 280;
     const width = isLeg ? 62 : 51;
     const size = isLeg ? 97 : 122;
-    return <g transform={`translate(${x} ${y})`}>
+    return <g id={id(name+side)} transform={`translate(${x} ${y})`}>
       <g data-bone={name + side}>
         <g transform={left ? undefined : 'scale(-1 1)'}>
           <g data-bone={name + 'Tip' + side}>
@@ -74,6 +75,7 @@ export default function WhaleArt({ still = false, paused = false, pose = 'rest',
                 </React.Fragment>;
               })}
               <clipPath id={id('shoe')}><rect x="-36" y="66" width="72" height="32" /></clipPath>
+              <clipPath id={id('seatedHem')}><path d="M95 399 Q148 395 180 414 Q223 440 266 414 Q298 395 351 399 V520 H95Z" /></clipPath>
               <clipPath id={id('expression')}><ellipse cx="213" cy="280" rx="95" ry="64" /></clipPath>
               {eyes.map((e,i) => <React.Fragment key={i}>
                 <clipPath id={id('eye'+i)}><path d={e.opening} /></clipPath>
@@ -86,6 +88,9 @@ export default function WhaleArt({ still = false, paused = false, pose = 'rest',
                 <g data-bone="tail">{piece('tail', 254, 314, 175, 159)}</g>
                 {limb('L', true)}{limb('R', true)}
                 <g data-bone="dress">{piece('dress', 88, 252, 274, 209)}</g>
+                <g data-bone="seatedShins" clipPath={clip('seatedHem')} opacity="0">
+                  <use href={'#'+id('legL')} /><use href={'#'+id('legR')} />
+                </g>
                 {shoe('L')}{shoe('R')}
                 {limb('L', false)}
                 {limb('R', false)}
@@ -105,6 +110,7 @@ export default function WhaleArt({ still = false, paused = false, pose = 'rest',
                 </g>
               </g>
             </g>
+            <WalkingArt prefix={prefix} />
           </svg>}
     </span>
   );

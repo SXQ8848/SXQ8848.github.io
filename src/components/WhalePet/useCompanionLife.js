@@ -9,6 +9,7 @@ export default function useCompanionLife({ active, pet, drag, viewport, constrai
   const [facing, setFacing] = useState('left');
   const turn = useRef(0);
   const lastChase = useRef(-Infinity);
+  const travel = useRef({ x: 0, y: 1, distance: 0 });
 
   useEffect(() => {
     setPose('');
@@ -38,29 +39,43 @@ export default function useCompanionLife({ active, pet, drag, viewport, constrai
       const direction = point.x + rect.width / 2 > viewport.width / 2 ? -1 : 1;
       const destination = constrain({ x: point.x + direction * 82, y: point.y }, viewport, false);
       let previous = performance.now();
-      const firstStep = previous + (rising ? 500 : 0);
+      const firstStep = previous + (rising ? 620 : 230);
       let distanceLeft = chase ? 130 : 82;
+      let heading = Math.PI / 2;
+      travel.current.x = 0;
+      travel.current.y = 1;
       const deadline = firstStep + (chase ? 2400 : 2100);
       activity = chase ? 'chase' : 'walk';
       setPose(activity);
       function step(now) {
         if (!available() || now >= deadline || distanceLeft < 1 || (chase && !cursor)) { restart(); return; }
-        const dx = chase ? cursor.x - point.x - rect.width / 2 : destination.x - point.x;
-        const dy = chase ? cursor.y - point.y - rect.height / 2 : destination.y - point.y;
+        const dx = cursor ? cursor.x - point.x - rect.width / 2 : destination.x - point.x;
+        const dy = cursor ? cursor.y - point.y - rect.height / 2 : destination.y - point.y;
         const distance = Math.hypot(dx, dy);
-        const gap = chase ? rect.width * .7 + 8 : 0;
+        const gap = cursor ? rect.width * .48 + 6 : 0;
+        if (distance <= gap + 1) { restart(); return; }
+        const dt = Math.min(now - previous, 55) / 1000;
+        previous = now;
+        const desired = Math.atan2(dy, dx);
+        const delta = Math.atan2(Math.sin(desired-heading), Math.cos(desired-heading));
+        heading += Math.sign(delta) * Math.min(Math.abs(delta), 9 * dt);
+        const trail = travel.current;
+        trail.x = Math.cos(heading); trail.y = Math.sin(heading);
+        if (Math.abs(trail.x) > .16) setFacing(trail.x < 0 ? 'left' : 'right');
         const acceleration = Math.max(0, Math.min(1, (now - firstStep) / 280, (deadline - now) / 240));
         const remaining = Math.min(distanceLeft, Math.max(0, distance - gap));
         const speed = Math.min(chase ? 95 : 54, Math.sqrt(2 * 160 * remaining)) * acceleration;
-        const stride = Math.min(remaining, Math.min(now - previous, 55) * speed / 1000);
-        previous = now;
+        const alignment = Math.max(0, 4 * Math.cos(desired-heading) - 3);
+        const stride = Math.min(remaining, dt * speed * alignment);
         if (stride > 0.01) {
-          const target = constrain({ x: point.x + stride * dx / distance, y: point.y + stride * dy / distance }, viewport, false);
-          if (Math.abs(dx) > 2) setFacing(dx < 0 ? 'left' : 'right');
-          distanceLeft -= Math.hypot(target.x - point.x, target.y - point.y);
+          const target = constrain({ x: point.x + stride * trail.x, y: point.y + stride * trail.y }, viewport, false);
+          const walked = Math.hypot(target.x - point.x, target.y - point.y);
+          if (walked < .005) { restart(); return; }
+          distanceLeft -= walked;
+          trail.distance += walked;
           point = target;
           setPosition(target);
-        } else if (!chase && distance < 1) { restart(); return; }
+        }
         frame = requestAnimationFrame(step);
       }
       frame = requestAnimationFrame(step);
@@ -124,5 +139,5 @@ export default function useCompanionLife({ active, pet, drag, viewport, constrai
       preference.removeEventListener('change', restart);
     };
   }, [active, pet, drag, viewport, constrain, setPosition, setMessage]);
-  return { pose, facing };
+  return { pose, facing, travel };
 }

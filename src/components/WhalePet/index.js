@@ -257,7 +257,7 @@ export default function WhalePet() {
             onPointerCancel={finishDrag}
             onLostPointerCapture={finishDrag}
           >
-            <span className={styles.characterArt}><WhaleArt paused={paused} pose={pose} facing={life.facing} talking={Boolean(message) || happy} /></span>
+            <span className={styles.characterArt}><WhaleArt paused={paused} pose={pose} travel={life.travel} talking={Boolean(message) || happy} /></span>
             <span className={styles.name}>DeepSeek 鲸鱼娘</span>
           </button>
           <button className={styles.minimize} onClick={toggleMinimized} aria-label="收起小鲸桌宠" title="收起小鲸">−</button>
