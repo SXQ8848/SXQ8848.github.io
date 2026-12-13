@@ -1,17 +1,11 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import WhaleArt, { PUPPET } from './WhaleArt';
+import PetChat from './PetChat';
 import useCompanionLife from './useCompanionLife';
 import styles from './styles.module.css';
 
 const STORAGE_KEY = 'sxq-whale-pet-v1';
 const EDGE = 12;
-const MESSAGES = [
-  '今天也一起学一点吧～',
-  '电路再复杂，也能一块一块读懂。',
-  '卡住了？先画图，再拆成小步骤。',
-  '滴！给认真学习的你一朵小浪花。',
-  '专注很棒，偶尔也记得看看远方。',
-];
 
 function petSize(width, minimized) {
   return minimized ? 48 : width <= 600 ? 128 : 176;
@@ -45,15 +39,18 @@ export default function WhalePet() {
   const [dragging, setDragging] = useState(false);
   const [landing, setLanding] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [speaking, setSpeaking] = useState(false);
+  const [keyboard, setKeyboard] = useState(null);
+  const character = useRef(null);
   const drag = useRef(null);
   const pet = useRef(null);
   const holdTimer = useRef(null);
   const suppressClick = useRef(false);
-  const messageIndex = useRef(0);
   const reactionTimer = useRef(null);
   const greetingId = useId();
   const life = useCompanionLife({
-    active: ready && !minimized && !paused && !dragging && !landing,
+    active: ready && !minimized && !paused && !dragging && !landing && !chatOpen,
     pet, drag, viewport, constrain, setPosition, setMessage,
   });
   const pose = dragging ? 'carried' : landing ? 'landing' : life.pose || (happy ? 'greet' : 'rest');
@@ -100,7 +97,7 @@ export default function WhalePet() {
     setPosition(constrain(point, screen, small));
     setMinimized(small);
     setReady(true);
-    if (!saved && !small) setMessage('嗨，我是小鲸！点点我，也可以拖着我走～');
+    if (!saved && !small) setMessage('嗨，我是 deepseek！点我聊天，按住就能带我走。');
     return () => clearTimeout(reactionTimer.current);
   }, []);
 
@@ -120,6 +117,20 @@ export default function WhalePet() {
       document.removeEventListener('visibilitychange', visibility);
     };
   }, [ready, minimized]);
+
+  useEffect(() => {
+    const visible = window.visualViewport;
+    if (!chatOpen || !visible) return undefined;
+    const adjust = () => setKeyboard({ top: visible.offsetTop, height: visible.height });
+    adjust();
+    visible.addEventListener('resize', adjust);
+    visible.addEventListener('scroll', adjust);
+    return () => {
+      visible.removeEventListener('resize', adjust);
+      visible.removeEventListener('scroll', adjust);
+      setKeyboard(null);
+    };
+  }, [chatOpen]);
 
   useEffect(() => {
     if (!ready) return undefined;
@@ -144,6 +155,7 @@ export default function WhalePet() {
 
   const toggleMinimized = () => {
     release(false);
+    setChatOpen(false);
     setLanding(false);
     const next = !minimized;
     const delta = petSize(viewport.width, minimized) - petSize(viewport.width, next);
@@ -152,12 +164,19 @@ export default function WhalePet() {
     setMessage(next ? null : '我回来啦，继续陪你探索！');
   };
 
-  const greet = (event) => {
+  const closeChat = () => {
+    setChatOpen(false);
+    character.current?.focus({ preventScroll: true });
+  };
+
+  const toggleChat = (event) => {
     if (suppressClick.current && event.detail !== 0) {
       suppressClick.current = false;
       return;
     }
-    setMessage(MESSAGES[messageIndex.current++ % MESSAGES.length]);
+    if (chatOpen) { closeChat(); return; }
+    setMessage(null);
+    setChatOpen(true);
     setHappy(true);
     clearTimeout(reactionTimer.current);
     reactionTimer.current = setTimeout(() => setHappy(false), 700);
@@ -168,6 +187,7 @@ export default function WhalePet() {
     if (!held || held.lifted) return;
     clearTimeout(holdTimer.current);
     held.lifted = true;
+    setChatOpen(false);
     suppressClick.current = true;
     setHappy(false);
     const art = held.target.firstElementChild.getBoundingClientRect();
@@ -206,7 +226,7 @@ export default function WhalePet() {
   };
 
   const onKeyDown = (event) => {
-    if (event.key === 'Escape') { setMessage(null); return; }
+    if (event.key === 'Escape') { setMessage(null); closeChat(); return; }
     const direction = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
     if (!direction) return;
     event.preventDefault();
@@ -216,7 +236,19 @@ export default function WhalePet() {
   };
 
   if (!ready) return null;
-  const size = petSize(viewport.width, minimized);
+  const height = keyboard?.height ?? viewport.height;
+  const top = keyboard?.top ?? 0;
+  const normalSize = petSize(viewport.width, minimized);
+  const size = chatOpen ? Math.min(normalSize, Math.max(64, height - 280)) : normalSize;
+  const y = chatOpen ? Math.max(top + EDGE, Math.min(position.y, top + height - size - 36)) : position.y;
+  const width = Math.min(312, viewport.width - EDGE * 2);
+  const x = position.x + (normalSize - size) / 2;
+  const space = {
+    width,
+    left: Math.max(EDGE, Math.min(viewport.width - EDGE - width, x + size / 2 - width / 2)) - x,
+    above: y - top - EDGE - 8,
+    below: top + height - y - size - 32 - EDGE,
+  };
   const bubbleWidth = Math.min(224, viewport.width - EDGE * 2);
   const bubbleLeft = Math.max(EDGE, Math.min(viewport.width - EDGE - bubbleWidth, position.x + size / 2 - bubbleWidth / 2)) - position.x;
   const bubbleAbove = position.y >= 150;
@@ -226,30 +258,33 @@ export default function WhalePet() {
       ref={pet}
       data-pose={pose}
       data-facing={life.facing}
-      aria-label="DeepSeek 鲸鱼娘桌宠"
+      data-chat={chatOpen}
+      aria-label="deepseek 桌宠"
       className={`${styles.pet} ${paused ? styles.paused : ''}`}
-      style={{ left: position.x, top: position.y, width: size, height: size }}
+      style={{ left: x, top: y, width: size, height: size }}
     >
       {minimized ? (
-        <button className={styles.restore} onClick={toggleMinimized} aria-label="唤醒小鲸桌宠" title="唤醒小鲸">
+        <button className={styles.restore} onClick={toggleMinimized} aria-label="唤醒 deepseek 桌宠" title="唤醒 deepseek">
           <WhaleArt still />
         </button>
       ) : (
         <>
-          {message && !dragging && (
+          {message && !dragging && !chatOpen && (
             <div className={styles.bubble} style={{ width: bubbleWidth, left: bubbleLeft, ...(bubbleAbove ? { bottom: size + 10 } : { top: size + 10 }) }}>
-              <div className={styles.bubbleHeader}><span>小鲸 <small>陪你探索</small></span><button onClick={() => setMessage(null)} aria-label="关闭小鲸气泡">×</button></div>
+              <div className={styles.bubbleHeader}><span>deepseek</span><button onClick={() => setMessage(null)} aria-label="关闭提示">×</button></div>
               <p id={greetingId} role="status" aria-live="polite">{message}</p>
               <a className={styles.credit} href="https://genderswapai.com/zh-CN/ai-gijinka/deepseek/chibi" target="_blank" rel="noopener noreferrer" title="角色：上善无形 / ZipZipPipe；参考图整理：TreapGoGo">形象来源 · 上善无形 / ZipZipPipe</a>
             </div>
           )}
           <button
+            ref={character}
             className={styles.character}
-            aria-label="和小鲸互动，可拖动或用方向键移动"
+            aria-label="和 deepseek 聊天，可拖动或用方向键移动"
+            aria-expanded={chatOpen}
             aria-describedby={message ? greetingId : undefined}
             aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight Escape"
-            title="轻点打招呼 · 按住后颈拎起 · 在旁边来回晃鼠标逗她"
-            onClick={greet}
+            title="点击聊天 · 按住拎起 · 晃动鼠标逗她"
+            onClick={toggleChat}
             onKeyDown={onKeyDown}
             onPointerDown={startDrag}
             onPointerMove={moveDrag}
@@ -257,12 +292,13 @@ export default function WhalePet() {
             onPointerCancel={finishDrag}
             onLostPointerCapture={finishDrag}
           >
-            <span className={styles.characterArt}><WhaleArt paused={paused} pose={pose} travel={life.travel} talking={Boolean(message) || happy} /></span>
-            <span className={styles.name}>DeepSeek 鲸鱼娘</span>
+            <span className={styles.characterArt}><WhaleArt paused={paused} pose={pose} travel={life.travel} talking={Boolean(message) || happy || speaking} /></span>
+            <span className={styles.name} aria-hidden={chatOpen}>deepseek</span>
           </button>
-          <button className={styles.minimize} onClick={toggleMinimized} aria-label="收起小鲸桌宠" title="收起小鲸">−</button>
+          <button className={styles.minimize} onClick={toggleMinimized} aria-label="收起 deepseek 桌宠" title="收起 deepseek">−</button>
         </>
       )}
+      <PetChat open={chatOpen} size={size} space={space} onClose={closeChat} onSpeaking={setSpeaking} />
     </aside>
   );
 }

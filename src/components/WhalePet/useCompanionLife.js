@@ -9,7 +9,7 @@ export default function useCompanionLife({ active, pet, drag, viewport, constrai
   const [facing, setFacing] = useState('left');
   const turn = useRef(0);
   const lastChase = useRef(-Infinity);
-  const travel = useRef({ x: 0, y: 1, distance: 0 });
+  const travel = useRef({ x: 0, y: 1, distance: 0, speed: 0 });
 
   useEffect(() => {
     setPose('');
@@ -24,6 +24,7 @@ export default function useCompanionLife({ active, pet, drag, viewport, constrai
       clearTimeout(timer);
       cancelAnimationFrame(frame);
       activity = '';
+      travel.current.speed = 0;
       setPose('');
       resetGesture();
     };
@@ -39,12 +40,12 @@ export default function useCompanionLife({ active, pet, drag, viewport, constrai
       const direction = point.x + rect.width / 2 > viewport.width / 2 ? -1 : 1;
       const destination = constrain({ x: point.x + direction * 82, y: point.y }, viewport, false);
       let previous = performance.now();
-      const firstStep = previous + (rising ? 620 : 230);
+      const firstStep = previous + (rising ? 1100 : 350);
       let distanceLeft = chase ? 130 : 82;
       let heading = Math.PI / 2;
       travel.current.x = 0;
       travel.current.y = 1;
-      const deadline = firstStep + (chase ? 2400 : 2100);
+      const deadline = firstStep + (chase ? 2900 : 2550);
       activity = chase ? 'chase' : 'walk';
       setPose(activity);
       function step(now) {
@@ -62,11 +63,13 @@ export default function useCompanionLife({ active, pet, drag, viewport, constrai
         const trail = travel.current;
         trail.x = Math.cos(heading); trail.y = Math.sin(heading);
         if (Math.abs(trail.x) > .16) setFacing(trail.x < 0 ? 'left' : 'right');
-        const acceleration = Math.max(0, Math.min(1, (now - firstStep) / 280, (deadline - now) / 240));
+        const acceleration = Math.max(0, Math.min(1, (now - firstStep) / 320, (deadline - now) / 350));
         const remaining = Math.min(distanceLeft, Math.max(0, distance - gap));
-        const speed = Math.min(chase ? 95 : 54, Math.sqrt(2 * 160 * remaining)) * acceleration;
+        const speed = Math.min(chase ? 73 : 45, Math.sqrt(2 * 108 * remaining)) * acceleration;
         const alignment = Math.max(0, 4 * Math.cos(desired-heading) - 3);
-        const stride = Math.min(remaining, dt * speed * alignment);
+        const nextSpeed = speed * alignment;
+        trail.speed += Math.max(-dt*320, Math.min(dt*210, nextSpeed - trail.speed));
+        const stride = Math.min(remaining, dt * trail.speed * alignment);
         if (stride > 0.01) {
           const target = constrain({ x: point.x + stride * trail.x, y: point.y + stride * trail.y }, viewport, false);
           const walked = Math.hypot(target.x - point.x, target.y - point.y);

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { ANKLE, KNEE, anklePosition, blend, foldedLeg, phase } from './posture';
+import { ANKLE, KNEE, anklePosition, blend, foldedLeg, phase, seatMotion } from './posture';
 import { animateWalk } from './WalkingArt';
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -25,7 +25,7 @@ export default function usePuppetMotion(root, settings) {
     let gx = 0, gy = 0, headX = 0, headY = 0, chest = 0, hair = 0, tail = 0;
     let swing = 0, velocity = 0, lastMouseX = null, lastAttention = -10;
     let blinkAt = 2.7;
-    const sitting = blend(5.5), waving = blend(10), walkingWeight = blend(9), lifting = blend(16);
+    const sitting = blend(3.25), waving = blend(10), walkingWeight = blend(10), lifting = blend(16);
     let waveClock = 0, groundCorrection = 0;
     function pointer(e) {
       if (motion.matches) return;
@@ -47,11 +47,12 @@ export default function usePuppetMotion(root, settings) {
       const carried = pose === 'carried';
       const walking = pose === 'walk' || pose === 'chase';
       const seat = sitting(Number(pose === 'sit'), dt, still);
-      const fold = phase(seat, .06, .93);
-      const lap = phase(seat, .38, .97);
-      const bow = Math.sin(Math.PI * fold);
-      const drop = 54 * fold;
-      const gait = walkingWeight(Number(walking), dt, still) * (1 - fold);
+      const { fold, lap, lean, weight, drop, left, right } = seatMotion(seat);
+      const gait = walkingWeight(Number(walking), dt, still) * (1 - phase(fold, 0, .45));
+      // Lead with the eyes and shoulders, pivot through the three-quarter
+      // drawing, then take the first step. Only one silhouette is ever shown.
+      const pivot = phase(gait, .01, .48);
+      const direction = travel.current.x;
       const wave = waving(Number(pose === 'wave' || pose === 'greet'), dt, still) * (1 - lap);
       const held = lifting(Number(carried), dt, still);
       if (lastPose !== pose) {
@@ -61,8 +62,10 @@ export default function usePuppetMotion(root, settings) {
       }
       time += dt; poseTime += dt;
       const engaged = time - lastAttention < 3.8;
-      const aimX = still ? 0 : engaged ? gx : Math.sin(time * .71) * .20;
-      const aimY = still ? 0 : engaged ? gy : Math.sin(time * .47) * .11;
+      const lookX = engaged ? gx : Math.sin(time * .71) * .20;
+      const lookY = engaged ? gy : Math.sin(time * .47) * .11;
+      const aimX = still ? 0 : lookX + (direction - lookX) * pivot;
+      const aimY = still ? 0 : lookY + (travel.current.y - lookY) * pivot;
       headX = ease(headX, aimX, 8, dt); headY = ease(headY, aimY, 8, dt);
       chest = ease(chest, headX, 3.7, dt);
       // Angular inertia around the nape. Gravity pulls it back when the pointer stops.
@@ -74,31 +77,30 @@ export default function usePuppetMotion(root, settings) {
       const shiver = protest * Math.sin(poseTime * 20);
       if (!still && wave > .005) waveClock += dt * 8;
       const sway = swing * held;
-      const bodyAngle = (1-held) * (chest * 2.6 * (1-fold) + bow * 3) + .35 * shiver;
-      const headAngle = (1-held) * (headX * 6.3 + breath * .6 + bow * 6 - lap * 2) + held * 7 - sway * .22 + shiver * 1.8;
+      const bodyAngle = (1-held) * (chest * 2.6 * (1-fold) - weight * .18) + .35 * shiver;
+      const headAngle = (1-held) * (headX * 6.3 + breath * .6 + weight * .32 - lap * 2) + held * 7 - sway * .22 + shiver * 1.8;
       hair = ease(hair, headAngle * .63 - sway * .55, 5, dt);
       tail = ease(tail, -sway * .75 + breath * 4 - headX * 5 - lap * 16, 4, dt);
       const tf = (key, value) => bones[key].setAttribute('transform', value);
       groundCorrection = ease(groundCorrection, 0, 14, dt);
-      tf('root', move(0,carried ? 0 : drop - groundCorrection) + turn(sway,223,249));
-      const walkArt = phase(gait, .43, .72);
-      bones.root.setAttribute('opacity',(1-walkArt).toFixed(3));
-      drawWalk(travel.current, walkArt, svg, gait < .83 || !walking);
+      tf('root', move(weight * (1-held),carried ? 0 : drop - groundCorrection + pivot * 4) + turn(sway,223,249));
+      bones.root.setAttribute('opacity',gait < .48 ? '1' : '0');
+      drawWalk(travel.current, gait, svg, dt);
       tf('torso', move(0,held * 9 - (1-held)*breath*1.25) + turn(bodyAngle,223,415-held*166));
-      tf('head', move(headX*5*(1-held)-3*held,5*held+(1-held)*(headY*3-breath*1.4+bow*4)) + turn(headAngle,223,249));
+      const nod = 11 * lean + (talking && !still ? Math.sin(time*5)*1.2 : 0);
+      tf('head', move(headX*5*(1-held)-3*held+direction*pivot*9,5*held+(1-held)*(headY*3-breath*1.4+nod)) + turn(headAngle,223,249));
       tf('hair', turn(hair,222,176));
       tf('tail', turn(tail + shiver * 2,275,435));
-      tf('dress', move(223,325) + `scale(${1+.13*lap} ${1-.28*lap})` + move(-223,-325));
-      bones.seatedShins.setAttribute('opacity',phase(seat,.40,.88).toFixed(3));
+      tf('dress', move(223,332) + `scale(${1+.09*fold} ${1-.17*fold})` + move(-223,-332));
+      bones.seatedShins.setAttribute('opacity',phase(seat,.64,.95).toFixed(3));
       for (const [side, sign] of [['L',1],['R',-1]]) {
         const greeting = side === 'R' ? wave : 0;
-        const arm = -sway*.66 + sign * ((1-held)*(28+breath*1.8 + bow*18 - lap*19) + held*(2+shiver*3)) - greeting*41;
-        const elbow = (1-held)*(9-lap*31) + held*(-sign*sway*.21+shiver*4) + greeting*(65+Math.sin(waveClock)*12);
-        // Place one heel, then the other, in an open V as her weight settles.
-        const opening = side === 'L' ? phase(seat,.09,.73) : phase(seat,.25,.90);
-        const toeLift = 7 * Math.sin(Math.PI*opening);
-        const hipRise = 12 * lap;
-        const seatedLeg = foldedLeg(drop + toeLift - hipRise, -58 * opening);
+        const arm = -sway*.66 + sign * ((1-held)*(28+breath*1.8 - lean*11 - lap*22 - pivot*16) + held*(2+shiver*3)) - greeting*41;
+        const elbow = (1-held)*(9 - lean*25 - lap*55) + held*(-sign*sway*.21+shiver*4) + greeting*(65+Math.sin(waveClock)*12);
+        const opening = side === 'L' ? left : right;
+        const toeLift = 8 * Math.sin(Math.PI * opening);
+        const hipRise = 10 * lap;
+        const seatedLeg = foldedLeg(drop + toeLift - hipRise, -45 * opening - sign * weight);
         const leg = -sway*.36 + sign * ((1-fold)*((1-held)*2 + held*(1+shiver*2)) + seatedLeg.hip);
         const knee = seatedLeg.knee - (1-fold)*held*sign*sway*.18;
         const lowerLeg = leg + sign*knee;
@@ -107,19 +109,23 @@ export default function usePuppetMotion(root, settings) {
         tf('armTip' + side,turn(elbow,0,39));
         tf('leg' + side,move(0,-hipRise) + turn(leg));
         tf('legTip' + side,turn(knee,0,KNEE));
-        tf('shoe' + side,move(ankle.x,ankle.y-hipRise) + turn(lowerLeg*(1-fold)+sign*23*opening) + `scale(${1+.22*lap})` + move(0,-ANKLE));
+        // Keep a supporting shoe level even as the shin folds behind it.
+        const toeAngle = sign * (14 * opening + toeLift * .8) + lowerLeg * held;
+        tf('shoe' + side, move(ankle.x,ankle.y-hipRise) + turn(toeAngle) + move(0,-ANKLE));
       }
-      for (const iris of irises) iris.setAttribute('transform',move(aimX * 7,aimY * 3.8));
+      for (const iris of irises) iris.setAttribute('transform',move(aimX * 7,aimY * 3.8 + lean * 2));
       const blinkTime = time - blinkAt;
       const blink = still || blinkTime < 0 ? 0 : clamp(1 - Math.abs(blinkTime - .10) / .09,0,1);
       if (blinkTime > .22) blinkAt = time + (Math.random() < .14 ? .15 : 2.5 + Math.random() * 2.6);
-      bones.blink.setAttribute('opacity',blink.toFixed(2));
+      const slowBlink = phase(seat,.69,.78) * (1-phase(seat,.82,.92));
+      bones.blink.setAttribute('opacity',Math.max(blink,slowBlink).toFixed(2));
       bones.pout.setAttribute('opacity',clamp(protest * 1.8,0,1).toFixed(2));
       const mouth = carried ? .84 : talking && !still ? Math.max(0,Math.sin(poseTime * 12)) : 0;
       bones.mouth.setAttribute('opacity',String(mouth));
     }
     function frame(now) {
-      if (now - previous >= 30) {
+      const moving = live.current.pose !== 'rest' || poseTime < 1.6 || time - lastAttention < .7;
+      if (now - previous >= (moving ? 1000/65 : 30)) {
         render(Math.min((now - previous)/1000,.05),false);
         previous = now;
       }

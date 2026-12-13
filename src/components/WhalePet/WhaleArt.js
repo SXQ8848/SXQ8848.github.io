@@ -75,6 +75,8 @@ export default function WhaleArt({ still = false, paused = false, pose = 'rest',
                 </React.Fragment>;
               })}
               <clipPath id={id('shoe')}><rect x="-36" y="66" width="72" height="32" /></clipPath>
+              <clipPath id={id('bodice')}><rect x="85" y="248" width="280" height="85" /></clipPath>
+              <clipPath id={id('hem')}><rect x="85" y="331" width="280" height="135" /></clipPath>
               <clipPath id={id('seatedHem')}><path d="M95 399 Q148 395 180 414 Q223 440 266 414 Q298 395 351 399 V520 H95Z" /></clipPath>
               <clipPath id={id('expression')}><ellipse cx="213" cy="280" rx="95" ry="64" /></clipPath>
               {eyes.map((e,i) => <React.Fragment key={i}>
@@ -87,7 +89,8 @@ export default function WhaleArt({ still = false, paused = false, pose = 'rest',
               <g data-bone="torso">
                 <g data-bone="tail">{piece('tail', 254, 314, 175, 159)}</g>
                 {limb('L', true)}{limb('R', true)}
-                <g data-bone="dress">{piece('dress', 88, 252, 274, 209)}</g>
+                <g data-bone="dress"><g clipPath={clip('hem')}>{piece('dress', 88, 252, 274, 209)}</g></g>
+                <g clipPath={clip('bodice')}>{piece('dress', 88, 252, 274, 209)}</g>
                 <g data-bone="seatedShins" clipPath={clip('seatedHem')} opacity="0">
                   <use href={'#'+id('legL')} /><use href={'#'+id('legR')} />
                 </g>
