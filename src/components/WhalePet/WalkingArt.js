@@ -3,18 +3,16 @@ import useBaseUrl from '@docusaurus/useBaseUrl';
 import { phase } from './posture';
 
 const TILE = 362;
-// Leave transparent gutters around the sleeve frames for subpixel sampling.
-function sleeveWindow(row, frame) {
-  const x = 732 + (frame % 3) * 196;
-  const y = row * TILE + 8 + Math.floor(frame / 3) * 120;
-  return `${x} ${y} 180 104`;
-}
-// Illustrated joint locations in each view, from hip to ankle. The pivot is
-// the hip on the body plate, shared by both legs in profile.
+// The hips and shoulders are registered to the drawing in each view.
+// Shoulder anchors are ordered far, near, just like the legs. In the
+// three-quarter front view the near side projects to the left of the hips.
 const views = [
-  { name: 'side', hip: [245, 289], knee: [253, 301], ankle: [268, 315], pivot: [213, 283], spread: 3 },
-  { name: 'front', hip: [215, 276], knee: [222, 291], ankle: [237, 310], pivot: [203, 270], spread: 24 },
-  { name: 'back', hip: [244, 280], knee: [251, 293], ankle: [266, 309], pivot: [215, 274], spread: 18 },
+  { name: 'side', hip: [245, 289], knee: [253, 301], ankle: [268, 315], pivot: [215, 282], spread: 3,
+    shoulders: [[228, 195], [213, 193]], rest: [0, 0] },
+  { name: 'front', hip: [215, 276], knee: [222, 291], ankle: [237, 310], pivot: [211, 270], spread: -32,
+    shoulders: [[237, 179], [185, 184]], rest: [-18, 16] },
+  { name: 'back', hip: [244, 280], knee: [251, 293], ankle: [266, 309], pivot: [215, 271], spread: 28,
+    shoulders: [[191, 183], [242, 179]], rest: [14, -14] },
 ];
 const degrees = 180 / Math.PI;
 const angle = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
@@ -24,10 +22,19 @@ const move = (x, y) => `translate(${x.toFixed(2)} ${y.toFixed(2)})`;
 const rotate = (a, [x, y]) => `rotate(${a.toFixed(2)} ${x} ${y})`;
 
 export function WalkingArt({ prefix }) {
-  const source = useBaseUrl('/img/whale-pet/walk.webp');
+  const source = useBaseUrl('/img/whale-pet/walk-parts.webp');
   const atlas = prefix + '-walk-atlas';
+  function arm(side) {
+    const far = side === 'far';
+    return <g data-walk-arm={side} style={far ? {filter:'brightness(.88)'} : undefined}>
+      <g transform={far ? 'scale(-.59 .60)' : 'scale(.62 .63)'}>
+        <g data-joint="elbow"><use href={'#'+prefix+'-forearm'} /></g>
+        <use href={'#'+prefix+'-sleeve'} />
+      </g>
+    </g>;
+  }
   return <g data-bone="walking" opacity="0" display="none">
-    <defs><image id={atlas} href={source} width="1312" height={TILE * 3} /></defs>
+    <defs><image id={atlas} href={source} width={TILE * 2} height={TILE * 3} /></defs>
     {views.map(({ name, knee, ankle }, row) => {
       const key = prefix + '-walk-' + name;
       const tile = col => <use href={'#' + key + col} width={TILE} height={TILE} />;
@@ -40,11 +47,6 @@ export function WalkingArt({ prefix }) {
           <clipPath id={key+'thigh'}>{slice(0,level(knee)+4)}</clipPath>
           <clipPath id={key+'shin'}>{slice(level(knee)-4,level(ankle)-3)}</clipPath>
           <clipPath id={key+'sole'}>{slice(level(ankle)-10,800)}</clipPath>
-          <clipPath id={key+'body'}>
-            <path d={name === 'side'
-              ? 'M0 0H362V299H165L145 296 123 304H0Z'
-              : 'M0 0H362V282H182L145 300H0Z'} />
-          </clipPath>
         </defs>
         {['far','near'].map(side => <g key={side} data-walk-leg={side} style={side==='far'?{filter:'brightness(.88)'}:undefined}>
           <g data-joint="knee">
@@ -54,10 +56,10 @@ export function WalkingArt({ prefix }) {
           <g clipPath={'url(#'+key+'thigh)'}>{tile(1)}</g>
         </g>)}
         <g data-walk-body="">
-          <g clipPath={'url(#'+key+'body)'}>{tile(0)}</g>
-          <svg data-sleeves="" x="122" y="181" width="180" height="104" overflow="hidden" viewBox={sleeveWindow(row,0)}>
-            <use href={'#'+atlas} />
-          </svg>
+          {name !== 'front' && arm('far')}
+          {tile(0)}
+          {name === 'front' && arm('far')}
+          {arm('near')}
         </g>
       </g>;
     })}
@@ -98,10 +100,29 @@ function placeLeg(leg, view, x, y, dx, dy, pitch) {
   leg.ankle.setAttribute('transform', rotate(pitch - shinTurn, ankle));
 }
 
+// Opposite arm and leg reach forward together. The forearm trails the
+// shoulder through the passing pose and relaxes on the backswing.
+function swingArms(view, cycle, stride, profile) {
+  const arc = 25 * stride * profile;
+  for (const [i, arm] of view.arms.entries()) {
+    const [x,y] = view.shoulders[i];
+    const t = cycle + i * Math.PI;
+    const swing = Math.cos(t - .15);
+    const bend = 8 + stride * (8 - 9 * Math.cos(t - .55));
+    const shoulder = view.rest[i] + profile*5 + arc*swing;
+    const depth = Math.sin(t) * (1-profile) * stride;
+    arm.shoulder.setAttribute('transform',move(x-2*swing*stride,y+2*depth) + rotate(shoulder,[0,0]));
+    arm.elbow.setAttribute('transform',rotate((i ? -1 : 1)*bend,[0,39]));
+  }
+}
+
 export function animateWalk(layer) {
-  const plates = views.map((view, row) => {
+  const plates = views.map(view => {
     const el = layer.querySelector('[data-walk-view="'+view.name+'"]');
-    return { ...view, row, el, body: el.querySelector('[data-walk-body]'), sleeves: el.querySelector('[data-sleeves]'),
+    return { ...view, el, body: el.querySelector('[data-walk-body]'),
+      arms: Array.from(el.querySelectorAll('[data-walk-arm]'), arm => ({
+        shoulder: arm, elbow: arm.querySelector('[data-joint="elbow"]'),
+      })),
       thigh: length(view.hip,view.knee), shin: length(view.knee,view.ankle),
       legs: Array.from(el.querySelectorAll('[data-walk-leg]'), leg => ({
         hip: leg, knee: leg.querySelector('[data-joint="knee"]'), ankle: leg.querySelector('[data-joint="ankle"]'),
@@ -142,7 +163,8 @@ export function animateWalk(layer) {
     layer.setAttribute('opacity','1');
     const { pivot, spread } = view;
     const angleInCycle = 2 * Math.PI * cycle;
-    const profile = view.name === 'side' ? 1 : Math.max(.22, Math.abs(travel.x));
+    // A step towards the viewer changes depth instead of crossing the feet.
+    const profile = view.name === 'side' ? 1 : Math.abs(travel.x);
     const depth = view.name === 'side' ? 0 : travel.y * 4.5;
     const height = (view.thigh + view.shin) * .78;
     const pivoting = 1 - phase(gait, .48, .84);
@@ -156,7 +178,6 @@ export function animateWalk(layer) {
         foot.x - shift - foot.hipShift, height + foot.y - bob, foot.pitch);
     }
     view.body.setAttribute('transform',move(shift,bob) + rotate(tilt,pivot));
-    const sleeve = Math.round(4 - 4 * Math.cos(angleInCycle - .22) * stride);
-    view.sleeves.setAttribute('viewBox',sleeveWindow(view.row,sleeve));
+    swingArms(view, angleInCycle, stride, profile);
   };
 }

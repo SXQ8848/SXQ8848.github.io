@@ -1,9 +1,3 @@
-const radians = Math.PI / 180;
-export const KNEE = 37;
-export const ANKLE = 68;
-const shin = ANKLE - KNEE;
-const safeAcos = value => Math.acos(Math.max(-1, Math.min(1, value)));
-
 // A critically damped blend keeps its current position AND velocity on interruption.
 export function blend(rate) {
   let value = 0;
@@ -24,33 +18,19 @@ export function phase(value, start, end) {
   return u * u * (3 - 2 * u);
 }
 
-// Transfer weight to one foot before releasing the other. All channels share
-// the same reversible progress so an interrupted crouch retraces its arc.
+// In the front view the knees travel towards the viewer, under the hem.
+// Lower the hips over planted feet before rolling the heels forward, then
+// transfer the weight onto the seat. Reverse the same path to stand up.
 export function seatMotion(progress) {
-  const bend = phase(progress, .07, .56);
-  const settle = phase(progress, .49, .94);
+  const bend = phase(progress, .06, .59);
+  const settle = phase(progress, .48, .91);
   const lap = phase(progress, .59, .97);
-  const left = phase(progress, .25, .62);
-  const right = phase(progress, .52, .88);
+  const brace = phase(progress, .29, .65) * (1 - phase(progress, .69, .94));
+  const handsInLap = phase(progress, .72, .96);
+  const left = phase(progress, .36, .78);
+  const right = phase(progress, .46, .87);
   const lean = phase(progress, .02, .46) * (1 - phase(progress, .65, .96));
-  const rock = Math.sin(Math.PI * left) - Math.sin(Math.PI * right);
-  const weight = 9 * rock;
-  const drop = 30 * bend + 26 * settle + 3 * Math.sin(Math.PI * settle);
-  return { drop, lap, lean, weight, left, right, fold: drop / 56 };
-}
-
-// Solve the hip and knee around the planted ankle as the hip sinks toward the floor.
-export function foldedLeg(drop, inward) {
-  const y = ANKLE - drop;
-  const reach = Math.hypot(inward, y);
-  const hip = safeAcos((KNEE*KNEE + reach*reach - shin*shin) / (2*KNEE*reach));
-  const bend = safeAcos((reach*reach - KNEE*KNEE - shin*shin) / (2*KNEE*shin));
-  return { hip: (hip - Math.atan2(inward, y)) / radians, knee: -bend / radians };
-}
-
-export function anklePosition(hip, lowerLeg) {
-  return {
-    x: -KNEE * Math.sin(hip * radians) - shin * Math.sin(lowerLeg * radians),
-    y: KNEE * Math.cos(hip * radians) + shin * Math.cos(lowerLeg * radians),
-  };
+  const weight = 6 * (Math.sin(Math.PI * left) - Math.sin(Math.PI * right));
+  const drop = 36 * bend + 22 * settle + 3 * Math.sin(Math.PI * settle);
+  return { drop, lap, lean, weight, left, right, brace, handsInLap, fold: drop / 58 };
 }

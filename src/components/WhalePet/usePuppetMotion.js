@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { ANKLE, KNEE, anklePosition, blend, foldedLeg, phase, seatMotion } from './posture';
+import { blend, phase, seatMotion } from './posture';
 import { animateWalk } from './WalkingArt';
 
 const clamp = (n, lo, hi) => Math.max(lo, Math.min(hi, n));
@@ -47,7 +47,7 @@ export default function usePuppetMotion(root, settings) {
       const carried = pose === 'carried';
       const walking = pose === 'walk' || pose === 'chase';
       const seat = sitting(Number(pose === 'sit'), dt, still);
-      const { fold, lap, lean, weight, drop, left, right } = seatMotion(seat);
+      const { fold, lap, lean, weight, drop, left, right, brace, handsInLap } = seatMotion(seat);
       const gait = walkingWeight(Number(walking), dt, still) * (1 - phase(fold, 0, .45));
       // Lead with the eyes and shoulders, pivot through the three-quarter
       // drawing, then take the first step. Only one silhouette is ever shown.
@@ -80,38 +80,37 @@ export default function usePuppetMotion(root, settings) {
       const bodyAngle = (1-held) * (chest * 2.6 * (1-fold) - weight * .18) + .35 * shiver;
       const headAngle = (1-held) * (headX * 6.3 + breath * .6 + weight * .32 - lap * 2) + held * 7 - sway * .22 + shiver * 1.8;
       hair = ease(hair, headAngle * .63 - sway * .55, 5, dt);
-      tail = ease(tail, -sway * .75 + breath * 4 - headX * 5 - lap * 16, 4, dt);
+      tail = ease(tail, -sway * .75 + breath * 4 - headX * 5 - lap * 16 - brace * 20, 5, dt);
       const tf = (key, value) => bones[key].setAttribute('transform', value);
       groundCorrection = ease(groundCorrection, 0, 14, dt);
       tf('root', move(weight * (1-held),carried ? 0 : drop - groundCorrection + pivot * 4) + turn(sway,223,249));
       bones.root.setAttribute('opacity',gait < .48 ? '1' : '0');
       drawWalk(travel.current, gait, svg, dt);
-      tf('torso', move(0,held * 9 - (1-held)*breath*1.25) + turn(bodyAngle,223,415-held*166));
+      tf('torso', move(0,held * 9 - (1-held)*(1-fold)*breath*1.25) + turn(bodyAngle,223,415-held*166));
       const nod = 11 * lean + (talking && !still ? Math.sin(time*5)*1.2 : 0);
       tf('head', move(headX*5*(1-held)-3*held+direction*pivot*9,5*held+(1-held)*(headY*3-breath*1.4+nod)) + turn(headAngle,223,249));
-      tf('hair', turn(hair,222,176));
+      tf('hair', move(0,-18*fold) + turn(hair,222,176));
       tf('tail', turn(tail + shiver * 2,275,435));
-      tf('dress', move(223,332) + `scale(${1+.09*fold} ${1-.17*fold})` + move(-223,-332));
-      bones.seatedShins.setAttribute('opacity',phase(seat,.64,.95).toFixed(3));
+      tf('dress', move(223,332) + `scale(${1+.10*fold} ${1-.18*fold})` + move(-223,-332));
       for (const [side, sign] of [['L',1],['R',-1]]) {
         const greeting = side === 'R' ? wave : 0;
-        const arm = -sway*.66 + sign * ((1-held)*(28+breath*1.8 - lean*11 - lap*22 - pivot*16) + held*(2+shiver*3)) - greeting*41;
-        const elbow = (1-held)*(9 - lean*25 - lap*55) + held*(-sign*sway*.21+shiver*4) + greeting*(65+Math.sin(waveClock)*12);
-        const opening = side === 'L' ? left : right;
-        const toeLift = 8 * Math.sin(Math.PI * opening);
-        const hipRise = 10 * lap;
-        const seatedLeg = foldedLeg(drop + toeLift - hipRise, -45 * opening - sign * weight);
-        const leg = -sway*.36 + sign * ((1-fold)*((1-held)*2 + held*(1+shiver*2)) + seatedLeg.hip);
-        const knee = seatedLeg.knee - (1-fold)*held*sign*sway*.18;
-        const lowerLeg = leg + sign*knee;
-        const ankle = anklePosition(leg, lowerLeg);
+        const arm = -sway*.66 + sign * ((1-held)*(28+breath*1.8 + brace*9 - handsInLap*22 - pivot*16) + held*(2+shiver*3)) - greeting*41;
+        const elbow = (1-held)*(9 - lean*12 - handsInLap*55) + held*(-sign*sway*.21+shiver*4) + greeting*(65+Math.sin(waveClock)*12);
         tf('arm' + side,turn(arm));
         tf('armTip' + side,turn(elbow,0,39));
-        tf('leg' + side,move(0,-hipRise) + turn(leg));
-        tf('legTip' + side,turn(knee,0,KNEE));
-        // Keep a supporting shoe level even as the shin folds behind it.
-        const toeAngle = sign * (14 * opening + toeLift * .8) + lowerLeg * held;
-        tf('shoe' + side, move(ankle.x,ankle.y-hipRise) + turn(toeAngle) + move(0,-ANKLE));
+        const reach = side === 'L' ? left : right;
+        const lift = Math.sin(Math.PI * reach);
+        const sole = phase(reach,.29,.71);
+        const leg = -sway*.36 + sign * ((1-fold)*((1-held)*2 + held*(1+shiver*2)) + reach*7);
+        // Keep the supporting foot still as the torso shifts. Pivot the toes
+        // about the ankle, never the knee, in this head-on projection.
+        const pivotY = 68 * (1-held);
+        const spread = 39 * reach - 4 * lap;
+        const foot = move(-weight - sign*spread, pivotY - drop - 9*lift) + turn(leg) + move(0,-pivotY);
+        tf('leg' + side,foot);
+        tf('shoe' + side,foot);
+        bones['leg'+side].setAttribute('opacity', 1-phase(reach,.52,.76));
+        bones['shoe'+side].setAttribute('opacity', sole);
       }
       for (const iris of irises) iris.setAttribute('transform',move(aimX * 7,aimY * 3.8 + lean * 2));
       const blinkTime = time - blinkAt;
