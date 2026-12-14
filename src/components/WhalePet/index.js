@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import WhaleArt, { PUPPET } from './WhaleArt';
 import PetChat from './PetChat';
+import { invitation } from './chatMemory';
 import useCompanionLife from './useCompanionLife';
 import styles from './styles.module.css';
 
@@ -40,6 +41,7 @@ export default function WhalePet() {
   const [landing, setLanding] = useState(false);
   const [paused, setPaused] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const [suggestion, setSuggestion] = useState('');
   const [speaking, setSpeaking] = useState(false);
   const [keyboard, setKeyboard] = useState(null);
   const character = useRef(null);
@@ -98,6 +100,7 @@ export default function WhalePet() {
     setMinimized(small);
     setReady(true);
     if (!saved && !small) setMessage('嗨，我是 deepseek！点我聊天，按住就能带我走。');
+    if (saved && !small) setMessage(invitation('welcome'));
     return () => clearTimeout(reactionTimer.current);
   }, []);
 
@@ -149,7 +152,7 @@ export default function WhalePet() {
 
   useEffect(() => {
     if (!message) return undefined;
-    const timer = setTimeout(() => setMessage(null), 6500);
+    const timer = setTimeout(() => setMessage(null), message.label ? 13000 : 6500);
     return () => clearTimeout(timer);
   }, [message]);
 
@@ -175,6 +178,7 @@ export default function WhalePet() {
       return;
     }
     if (chatOpen) { closeChat(); return; }
+    setSuggestion('');
     setMessage(null);
     setChatOpen(true);
     setHappy(true);
@@ -251,7 +255,8 @@ export default function WhalePet() {
   };
   const bubbleWidth = Math.min(224, viewport.width - EDGE * 2);
   const bubbleLeft = Math.max(EDGE, Math.min(viewport.width - EDGE - bubbleWidth, position.x + size / 2 - bubbleWidth / 2)) - position.x;
-  const bubbleAbove = position.y >= 150;
+  const bubbleAbove = position.y >= 192 || position.y > viewport.height - position.y - size;
+  const bubbleHeight = (bubbleAbove ? position.y : viewport.height - position.y - size) - EDGE - 10;
 
   return (
     <aside
@@ -270,9 +275,14 @@ export default function WhalePet() {
       ) : (
         <>
           {message && !dragging && !chatOpen && (
-            <div className={styles.bubble} style={{ width: bubbleWidth, left: bubbleLeft, ...(bubbleAbove ? { bottom: size + 10 } : { top: size + 10 }) }}>
+            <div className={styles.bubble} style={{ width: bubbleWidth, left: bubbleLeft, maxHeight: bubbleHeight, ...(bubbleAbove ? { bottom: size + 10 } : { top: size + 10 }) }}>
               <div className={styles.bubbleHeader}><span>deepseek</span><button onClick={() => setMessage(null)} aria-label="关闭提示">×</button></div>
-              <p id={greetingId} role="status" aria-live="polite">{message}</p>
+              <p id={greetingId} role="status" aria-live="polite">{message.text ?? message}</p>
+              {message.label && <button type="button" className={styles.invite} onClick={() => {
+                setSuggestion(message.draft);
+                setMessage(null);
+                setChatOpen(true);
+              }}>{message.label}</button>}
               <a className={styles.credit} href="https://genderswapai.com/zh-CN/ai-gijinka/deepseek/chibi" target="_blank" rel="noopener noreferrer" title="角色：上善无形 / ZipZipPipe；参考图整理：TreapGoGo">形象来源 · 上善无形 / ZipZipPipe</a>
             </div>
           )}
@@ -298,7 +308,7 @@ export default function WhalePet() {
           <button className={styles.minimize} onClick={toggleMinimized} aria-label="收起 deepseek 桌宠" title="收起 deepseek">−</button>
         </>
       )}
-      <PetChat open={chatOpen} size={size} space={space} onClose={closeChat} onSpeaking={setSpeaking} />
+      <PetChat open={chatOpen} size={size} space={space} onClose={closeChat} onSpeaking={setSpeaking} suggestion={suggestion} />
     </aside>
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { invitation } from './chatMemory';
 
 const QUIET_MS = 20000;
 const CHASE_COOLDOWN = 24000;
@@ -90,7 +91,10 @@ export default function useCompanionLife({ active, pet, drag, viewport, constrai
       if (habit === 'walk') { walk(false); return; }
       activity = habit;
       setPose(habit);
-      if (habit === 'wave') setMessage(INVITATIONS[Math.floor(index / 3) % INVITATIONS.length]);
+      if (habit === 'wave') {
+        const wave = Math.floor(index / 3);
+        setMessage(invitation('wave', wave) ?? INVITATIONS[wave % INVITATIONS.length]);
+      }
       timer = setTimeout(restart, habit === 'sit' ? 6500 : 3200);
     }
     // Two deliberate sweeps near her invite a short chase. Normal reading and scrolling do not.

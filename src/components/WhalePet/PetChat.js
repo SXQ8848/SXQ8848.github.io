@@ -1,7 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CONTEXT_ROUNDS, streamReply } from './deepseek';
 import { CHAT_KEY, NOTE_LIMIT, SAVED_ROUNDS, containsKey, loadChat, saveChat } from './chatMemory';
+import { createWhaleAgent } from './whaleAgent';
 import styles from './chat.module.css';
+
+const TAB_KEY = 'sxq-whale-tab-key';
 
 const icons = {
   memory: 'M5 4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v18l-7-5-7 5Z',
@@ -19,22 +22,27 @@ function Icon({ name }) {
   </svg>;
 }
 
-function MemoryEditor({ notes, rounds, onSave, onClear }) {
+function MemoryEditor({ notes, rounds, agent, onSave, onClear }) {
   const [text, setText] = useState(notes);
+  const [enabled, setEnabled] = useState(agent);
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState('');
   return (
     <form className={styles.setup} onSubmit={event => {
       event.preventDefault();
-      if (!confirm) setError(onSave(text.trim()));
+      if (!confirm) setError(onSave(text.trim(), enabled));
     }}>
+      <label className={styles.option}>
+        <input type="checkbox" checked={enabled} onChange={e => { setEnabled(e.target.checked); setConfirm(false); }} />
+        智能体模式
+      </label>
+      <p>自动记住称呼、学习方向和回答偏好，待机时会用称呼和学习主题跟你互动。可按需发送旧对话片段，使用工具时额外请求一次。</p>
       <label>长期记忆 <span className={styles.count}>{text.length} / {NOTE_LIMIT}</span>
         <textarea rows={3} maxLength={NOTE_LIMIT} value={text} autoComplete="off"
           placeholder="比如，叫我小徐。讲电路时请举个实际例子。"
           onChange={event => { setText(event.target.value); setError(''); setConfirm(false); }} />
       </label>
-      <p>也可以发“记住：我叫小徐”来添加记忆。</p>
-      <p>本浏览器已存 {rounds} 轮对话，最多保留 {SAVED_ROUNDS} 轮。续聊会将长期记忆和最近 {CONTEXT_ROUNDS} 轮发给 DeepSeek。</p>
+      <p>已存 {rounds} 轮，最多 {SAVED_ROUNDS} 轮。续聊会发送长期记忆和最近 {CONTEXT_ROUNDS} 轮。也可直接发“记住：我叫小徐”。</p>
       {error && <p className={styles.notice} role="alert">{error}</p>}
       {confirm && <p className={styles.notice} role="alert">确定删除此浏览器里的长期记忆和聊天记录吗？</p>}
       <div className={styles.actions}>
@@ -50,10 +58,10 @@ function MemoryEditor({ notes, rounds, onSave, onClear }) {
   );
 }
 
-export default function PetChat({ open, onClose, onSpeaking, space, size }) {
+export default function PetChat({ open, onClose, onSpeaking, space, size, suggestion }) {
   const [draft, setDraft] = useState('');
   const [chat, setChat] = useState(loadChat);
-  const { history, notes, unavailable } = chat;
+  const { history, notes, unavailable, agent = false } = chat;
   const [turn, setTurn] = useState(null);
   const [notice, setNotice] = useState('');
   const [panel, setPanel] = useState('chat');
@@ -61,12 +69,18 @@ export default function PetChat({ open, onClose, onSpeaking, space, size }) {
   const editing = panel === 'memory';
   const [feedback, setFeedback] = useState('');
   const [connected, setConnected] = useState(false);
+  const [tabKey, setTabKey] = useState(false);
   const secret = useRef('');
   const request = useRef(null);
   const input = useRef(null);
   const keyField = useRef(null);
   const log = useRef(null);
   const pinned = useRef(true);
+
+  useEffect(() => {
+    // Accepting an invitation prepares a message. Never submit or replace a draft.
+    if (open && suggestion) setDraft(current => current || suggestion);
+  }, [open, suggestion]);
 
   useEffect(() => {
     if (!open) {
@@ -92,35 +106,55 @@ export default function PetChat({ open, onClose, onSpeaking, space, size }) {
     return () => window.removeEventListener('storage', sync);
   }, []);
 
-  useEffect(() => () => {
-    request.current?.abort();
-    request.current = null;
-    secret.current = '';
+  useEffect(() => {
+    // Only an explicit opt-in on the key form creates this tab-scoped entry.
+    try {
+      const saved = sessionStorage.getItem(TAB_KEY);
+      if (saved) {
+        secret.current = saved;
+        setTabKey(true);
+        setConnected(true);
+      }
+    } catch { /* Chat can run without browser storage. */ }
+    return () => {
+      request.current?.abort();
+      request.current = null;
+      secret.current = '';
+    };
   }, []);
 
   useEffect(() => {
     if (pinned.current && log.current) log.current.scrollTop = log.current.scrollHeight;
   }, [open, panel, history, turn, notice, feedback]);
 
-  function updateChat(messages, memory, confirmation = '') {
-    const next = saveChat(messages, memory);
+  function updateChat(messages, memory, confirmation = '', enabled = agent) {
+    const next = saveChat(messages, memory, enabled);
     setChat(next);
     setNotice('');
     setFeedback(next.unavailable ? '' : confirmation);
     setPanel('chat');
   }
 
-  function saveNotes(value) {
+  function saveNotes(value, enabled) {
     if (containsKey(value, secret.current)) return '请不要把密钥写进长期记忆。';
-    updateChat(history, value, value ? '长期记忆已保存。' : '长期记忆已清空。');
+    const status = enabled ? '智能体模式已开启。' : '智能体模式已关闭。';
+    updateChat(history, value, enabled !== agent ? status : value ? '长期记忆已保存。' : '长期记忆已清空。', enabled);
     return '';
   }
 
-  function forget() {
+  function disconnect() {
     secret.current = '';
+    try { sessionStorage.removeItem(TAB_KEY); } catch { /* Storage may be blocked. */ }
+    setTabKey(false);
     setConnected(false);
+    setNotice('');
+    setPanel('chat');
+  }
+
+  function forget() {
+    disconnect();
     setDraft('');
-    updateChat([], '');
+    updateChat([], '', '', false);
   }
 
   async function send() {
@@ -161,15 +195,19 @@ export default function PetChat({ open, onClose, onSpeaking, space, size }) {
     setDraft('');
     let speaking = false;
     try {
+      const assistant = agent ? createWhaleAgent(history, notes, question, action => {
+        setTurn({ question, answer: '', action });
+      }) : null;
       const result = await streamReply(secret.current, [...history, user], controller.signal, answer => {
         if (controller.signal.aborted) return;
         setTurn({ question, answer });
         if (!speaking) onSpeaking(true);
         speaking = true;
-      }, notes);
+      }, notes, assistant);
       if (controller.signal.aborted) throw controller.signal.reason;
       const answer = containsKey(result.answer, secret.current) ? '回复中包含密钥，已隐藏。' : result.answer;
-      updateChat([...history, user, { role: 'assistant', content: answer }], notes);
+      const memory = assistant?.result();
+      updateChat([...history, user, { role: 'assistant', content: answer }], memory?.notes ?? notes, memory?.feedback);
       if (result.truncated) setNotice('本次回复达到长度上限，可以发“继续”。');
     } catch (error) {
       if (request.current !== controller) return;
@@ -178,8 +216,7 @@ export default function PetChat({ open, onClose, onSpeaking, space, size }) {
         if (controller.signal.reason === 'timeout') setNotice('等待超时，请再试一次。');
       } else {
         if (error.status === 401) {
-          secret.current = '';
-          setConnected(false);
+          disconnect();
           setPanel('key');
         }
         const networkError = error instanceof TypeError || error instanceof SyntaxError;
@@ -197,11 +234,22 @@ export default function PetChat({ open, onClose, onSpeaking, space, size }) {
 
   function applyKey(event) {
     event.preventDefault();
-    const value = keyField.current.value.trim();
+    const value = keyField.current.value.trim() || secret.current;
     if (!value || /[^!-~]/.test(value)) {
       setNotice('请粘贴完整的 API Key。');
       return;
     }
+    const keep = event.currentTarget.elements.keep.checked;
+    try {
+      if (keep) sessionStorage.setItem(TAB_KEY, value);
+      else sessionStorage.removeItem(TAB_KEY);
+    } catch {
+      if (keep || tabKey) {
+        setNotice('浏览器无法更新暂存密钥。请检查存储权限，或取消暂存。');
+        return;
+      }
+    }
+    setTabKey(keep);
     secret.current = value;
     keyField.current.value = '';
     setConnected(true);
@@ -229,9 +277,9 @@ export default function PetChat({ open, onClose, onSpeaking, space, size }) {
       }} data-above={above}>
         <div className={styles.heading}>
           <strong>deepseek</strong>
-          <button type="button" className={styles.memory} aria-label="管理记忆" title="管理记忆" aria-expanded={editing}
+          <button type="button" className={styles.memory} aria-label="管理记忆" title="管理记忆和智能体模式" aria-expanded={editing}
             disabled={!!turn} onClick={() => setPanel(editing ? 'chat' : 'memory')}>
-            <Icon name="memory" />记忆
+            <Icon name="memory" />{agent ? '智能体' : '记忆'}
           </button>
           {history.length > 0 && panel === 'chat' &&
             <button type="button" aria-label="清空对话" title="清空对话，保留长期记忆" disabled={!!turn}
@@ -243,22 +291,26 @@ export default function PetChat({ open, onClose, onSpeaking, space, size }) {
           <button type="button" aria-label="收起对话" title="收起对话" onClick={onClose}><Icon name="close" /></button>
         </div>
         {editing ? (
-          <MemoryEditor notes={notes} rounds={history.length / 2} onSave={saveNotes}
+          <MemoryEditor notes={notes} rounds={history.length / 2} agent={agent} onSave={saveNotes}
             onClear={() => { setDraft(''); updateChat([], '', '对话和长期记忆已清空。'); }} />
         ) : setup ? (
           <form className={styles.setup} onSubmit={applyKey} autoComplete="off">
             <label>DeepSeek API Key
               <input type="password" ref={keyField} autoComplete="off" spellCheck={false}
-                required placeholder={connected ? '输入新密钥' : '粘贴你的密钥'} />
+                required={!connected} placeholder={connected ? '留空使用当前密钥' : '粘贴你的密钥'} />
             </label>
-            <p>直接连接 DeepSeek，按你的账户计费。密钥刷新即清除。</p>
-            <p>对话保存在此浏览器，共用设备的人也能看到。续聊会发送长期记忆和最近 {CONTEXT_ROUNDS} 轮对话。</p>
+            <label className={styles.option}>
+              <input type="checkbox" name="keep" defaultChecked={tabKey} />本标签页暂存密钥，刷新后直接聊
+            </label>
+            <p>默认刷新即清除密钥。暂存后同站脚本可读取，仅在私人设备上开启。</p>
+            <p>按你的 DeepSeek 账户计费。共用浏览器的人也能看到对话。续聊发送长期记忆和最近 {CONTEXT_ROUNDS} 轮{agent ? '，还可查找更早的聊天' : ''}。</p>
+            {connected && <button type="button" className={styles.disconnect} onClick={disconnect}>仅清除密钥，保留对话</button>}
             {notice && <p role="alert" className={styles.notice}>{notice}</p>}
             <div className={styles.actions}>
               {connected
                 ? <button type="button" onClick={forget}>{notes ? '清除密钥和全部记忆' : '清除密钥和对话'}</button>
                 : <a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">获取密钥 ↗</a>}
-              <button type="submit">{draft.trim() ? '连接并发送' : '使用密钥'}</button>
+              <button type="submit">{draft.trim() ? '连接并发送' : connected ? '保存设置' : '使用密钥'}</button>
             </div>
           </form>
         ) : (
@@ -268,12 +320,13 @@ export default function PetChat({ open, onClose, onSpeaking, space, size }) {
               <div className={styles.welcome}>
                 <p>{notes ? '你的长期记忆还在，今天想聊点什么？' : '我在呢，今天想聊点什么？'}</p>
                 {!connected && <button type="button" onClick={() => setPanel('key')}>设置 API Key 开始聊天 ↗</button>}
+                {!agent && <button type="button" onClick={() => setPanel('memory')}>设置智能体模式 →</button>}
               </div>
             )}
             {history.map(({ role, content }, index) => <p key={index} className={styles[role]}>{content}</p>)}
             {turn && <>
               <p className={styles.user}>{turn.question}</p>
-              <p className={styles.assistant}>{turn.answer || <span className={styles.typing} aria-label="正在等待回复"><i /><i /><i /></span>}</p>
+              <p className={styles.assistant}>{turn.answer || turn.action || <span className={styles.typing} aria-label="正在等待回复"><i /><i /><i /></span>}</p>
             </>}
             {history.length > 0 && !connected && !turn &&
               <div className={styles.resume}>
