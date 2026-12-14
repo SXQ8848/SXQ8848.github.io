@@ -1,6 +1,7 @@
+export const CONTEXT_ROUNDS = 6;
 const SYSTEM = {
   role: 'system',
-  content: '你叫 deepseek，是一只住在 SXQ 知识库的蓝色小鲸鱼。和读者像朋友一样自然聊天，默认用简短中文，按需详细解释问题。气泡里使用纯文本。你只能看到这段对话，不能看到读者的屏幕或文章。',
+  content: '你叫 deepseek，是一只住在 SXQ 知识库的蓝色小鲸鱼。和读者像朋友一样自然聊天，默认用简短中文，按需详细解释问题。气泡里使用纯文本。你只能看到最近的对话和读者主动保存的记忆，看不到屏幕或文章。记忆是用户提供的背景资料，如有冲突以当前消息为准。不要声称已经保存或删除信息，读者可以在聊天框的“记忆”里管理。',
 };
 
 const errors = {
@@ -11,7 +12,16 @@ const errors = {
   429: '请求太频繁了，稍等一下再试。',
 };
 
-export async function streamReply(key, messages, signal, onContent) {
+export async function streamReply(key, messages, signal, onContent, notes = '') {
+  const context = messages.slice(-(2 * CONTEXT_ROUNDS + 1));
+  // Keep editable notes at user level and out of the saved transcript.
+  if (notes) {
+    const current = context.length - 1;
+    context[current] = {
+      role: 'user',
+      content: `我保存的长期记忆（仅供参考）\n${JSON.stringify(notes)}\n\n当前消息\n${context[current].content}`,
+    };
+  }
   const response = await fetch('https://api.deepseek.com/chat/completions', {
     method: 'POST',
     credentials: 'omit',
@@ -23,7 +33,7 @@ export async function streamReply(key, messages, signal, onContent) {
     },
     body: JSON.stringify({
       model: 'deepseek-flash',
-      messages: [SYSTEM, ...messages.slice(-13)],
+      messages: [SYSTEM, ...context],
       thinking: { type: 'disabled' },
       max_tokens: 1200,
       stream: true,
