@@ -102,6 +102,24 @@
 .chat button:disabled { opacity: .48; cursor: default; }
 .chat button:focus-visible { outline: 2px solid var(--chat-accent); outline-offset: 2px; }
 
+.sync {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  background: var(--chat-response);
+  font-size: 12px;
+  color: var(--chat-muted);
+}
+.sync span { flex: 1; }
+.sync button {
+  color: var(--chat-accent);
+  font-weight: 600;
+  font-size: 13px;
+  line-height: 1.5;
+  border-radius: 4px;
+}
+.sync[data-error='true'] { color: var(--chat-warning); }
 .messages, .setup {
   min-height: 0;
   max-height: 290px;
@@ -113,7 +131,7 @@
 }
 
 .chat p { margin: 0; font-size: 14px; line-height: 1.6; color: inherit; }
-.setup { max-height: 380px; }
+.setup { max-height: 405px; }
 .welcome { display: grid; justify-items: start; }
 .chat .user, .chat .assistant {
   width: fit-content;
@@ -193,7 +211,7 @@
   border: 1px solid var(--pet-border);
 }
 .setup textarea { resize: none; line-height: 1.55; font-size: 14px; }
-.setup p { font-size: 12px; color: var(--chat-muted); }
+.setup p { font-size: 13px; color: var(--chat-muted); }
 .actions { justify-content: space-between; }
 .actions a, .actions button:first-child { margin-top: 0; }
 .composer {

@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import WhaleArt, { PUPPET } from './WhaleArt';
 import PetChat from './PetChat';
-import { invitation } from './chatMemory';
 import useCompanionLife from './useCompanionLife';
 import styles from './styles.module.css';
 
@@ -100,7 +99,6 @@ export default function WhalePet() {
     setMinimized(small);
     setReady(true);
     if (!saved && !small) setMessage('嗨，我是 deepseek！点我聊天，按住就能带我走。');
-    if (saved && !small) setMessage(invitation('welcome'));
     return () => clearTimeout(reactionTimer.current);
   }, []);
 
@@ -308,7 +306,7 @@ export default function WhalePet() {
           <button className={styles.minimize} onClick={toggleMinimized} aria-label="收起 deepseek 桌宠" title="收起 deepseek">−</button>
         </>
       )}
-      <PetChat open={chatOpen} size={size} space={space} onClose={closeChat} onSpeaking={setSpeaking} suggestion={suggestion} />
+      <PetChat onWelcome={setMessage} open={chatOpen} size={size} space={space} onClose={closeChat} onSpeaking={setSpeaking} suggestion={suggestion} />
     </aside>
   );
 }

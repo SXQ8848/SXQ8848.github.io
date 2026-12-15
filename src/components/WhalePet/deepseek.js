@@ -10,6 +10,21 @@ const errors = {
   429: '请求太频繁了，稍等一下再试。',
 };
 
+// Validate the key directly, without starting a paid chat or sending a prompt.
+export async function verifyKey(key, signal) {
+  const response = await fetch('https://api.deepseek.com/models', {
+    signal, cache: 'no-store', credentials: 'omit', redirect: 'error', referrerPolicy: 'no-referrer',
+    headers: { Authorization: 'Bearer ' + key },
+  });
+  if (!response.ok) {
+    const error = new Error(errors[response.status] || 'DeepSeek 暂时无法验证密钥，请稍后重试。');
+    error.status = response.status;
+    throw error;
+  }
+  const { data } = await response.json();
+  if (!Array.isArray(data) || !data.length) throw new Error('这个密钥没有可用的模型。');
+}
+
 export async function streamReply(key, messages, signal, onContent, notes = '', agent = null) {
   const context = messages.slice(-(2 * CONTEXT_ROUNDS + 1));
   // Keep editable notes at user level and out of the saved transcript.

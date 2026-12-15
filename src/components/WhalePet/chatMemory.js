@@ -2,9 +2,17 @@ export const CHAT_KEY = 'sxq-whale-chat-v1';
 export const SAVED_ROUNDS = 30;
 export const NOTE_LIMIT = 600;
 
+// Logged-in conversations stay in memory. Guest records are never automatically
+// assigned to the next person who enters a key on this computer.
+let activeChat;
+export function setActiveChat(value) {
+  activeChat = value;
+}
+
 // Invitations are local. Never quote the transcript or call the API in the background.
 export function invitation(kind, index = 0) {
-  const { agent, notes, history } = loadChat();
+  if (!activeChat) return null;
+  const { agent, notes, history } = activeChat;
   if (!agent) return null;
   const name = notes.match(/^(?:称呼[：:]|我叫|叫我)[ \t]*([\p{L}\p{N}_· -]{1,16})(?:[，。！,]|$)/mu)?.[1].trim();
   const subject = notes.match(/^学习方向：([\p{L}\p{N} +#./-]{1,20})$/mu)?.[1].trim();
@@ -46,21 +54,33 @@ export function loadChat() {
   }
   if (!raw) return empty;
   try {
-    const { rounds, notes, agent } = JSON.parse(raw);
-    const history = [];
-    if (Array.isArray(rounds)) {
-      for (const pair of rounds.slice(-SAVED_ROUNDS)) {
-        if (!Array.isArray(pair) || pair.length !== 2) continue;
-        const [question, answer] = pair;
-        if (!pair.every(text => typeof text === 'string' && text.trim() && !containsKey(text))) continue;
-        if (question.length > 2000 || answer.length > 16000) continue;
-        history.push({ role: 'user', content: question }, { role: 'assistant', content: answer });
-      }
-    }
-    return { history, agent: agent === true, notes: typeof notes === 'string' && !containsKey(notes) ? notes.slice(0, NOTE_LIMIT) : '' };
+    return decodeChat(raw);
   } catch {
     return empty;
   }
+}
+
+export function decodeChat(raw) {
+  const { rounds, notes, agent } = JSON.parse(raw);
+  const history = [];
+  if (Array.isArray(rounds)) {
+    for (const pair of rounds.slice(-SAVED_ROUNDS)) {
+      if (!Array.isArray(pair) || pair.length !== 2) continue;
+      const [question, answer] = pair;
+      if (!pair.every(text => typeof text === 'string' && text.trim() && !containsKey(text))) continue;
+      if (question.length > 2000 || answer.length > 16000) continue;
+      history.push({ role: 'user', content: question }, { role: 'assistant', content: answer });
+    }
+  }
+  return { history, agent: agent === true, notes: typeof notes === 'string' && !containsKey(notes) ? notes.slice(0, NOTE_LIMIT) : '' };
+}
+
+export function encodeChat({ history, notes, agent }) {
+  const rounds = [];
+  for (let i = 0; i < history.length; i += 2) {
+    rounds.push([history[i].content, history[i + 1].content]);
+  }
+  return JSON.stringify({ rounds, notes, agent: agent || undefined });
 }
 
 // Save synchronously on completion, never while streaming or editing a draft.
@@ -68,11 +88,7 @@ export function saveChat(history, notes, agent = false) {
   const next = { history: history.slice(-2 * SAVED_ROUNDS), notes, agent };
   try {
     if (next.history.length || notes || agent) {
-      const rounds = [];
-      for (let i = 0; i < next.history.length; i += 2) {
-        rounds.push([next.history[i].content, next.history[i + 1].content]);
-      }
-      window.localStorage.setItem(CHAT_KEY, JSON.stringify({ rounds, notes, agent: agent || undefined }));
+      window.localStorage.setItem(CHAT_KEY, encodeChat(next));
     } else {
       window.localStorage.removeItem(CHAT_KEY);
     }
