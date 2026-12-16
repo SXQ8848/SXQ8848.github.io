@@ -232,7 +232,8 @@ export default function MusicPlayer({ dock = false }) {
         className={styles.player}
         data-docked={dock && mini}
       >
-        <audio ref={audioRef} src={song.src} preload="auto" />
+        {/* Leave bandwidth for navigation and diagrams until the player is opened. */}
+        <audio ref={audioRef} src={song.src} preload={mini ? 'none' : 'metadata'} />
 
         {/* Lyrics — inside wrapper so it follows drag */}
         <Lyrics
