@@ -18,6 +18,11 @@
   font-family: 'Segoe UI', system-ui, sans-serif;
 }
 
+.player[data-docked='true'] { inset: 11px 218px auto auto !important; }
+@media (max-width: 996px) {
+  .player[data-docked='true'] { right: 78px !important; }
+}
+
 /* ---- Keyframes ---- */
 @keyframes spin {
   from { transform: rotate(0deg); }

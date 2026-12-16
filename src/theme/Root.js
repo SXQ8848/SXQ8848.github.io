@@ -1,6 +1,7 @@
 // src/theme/Root.js
 import React from 'react';
 import Head from '@docusaurus/Head';
+import { useLocation } from '@docusaurus/router';
 import MusicPlayer from '../components/MusicPlayer';
 import RainbowTrail from '../components/RainbowTrail';
 import WhalePet from '../components/WhalePet';
@@ -8,6 +9,8 @@ import styles from './Root.module.css';
 
 // ==================== 根组件 ====================
 export default function Root({ children }) {
+  const { pathname } = useLocation();
+  const dock = pathname === '/rc-filter' || pathname === '/rc-filter/';
   return (
     <>
       {/* Prefetch the other theme's background so toggle is instant */}
@@ -20,9 +23,9 @@ export default function Root({ children }) {
       <div className={styles.bgLayer} />
 
       <RainbowTrail />
-      <MusicPlayer />
+      <MusicPlayer dock={dock} />
       {children}
-      <WhalePet />
+      <WhalePet dock={dock} />
     </>
   );
 }

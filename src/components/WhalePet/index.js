@@ -29,7 +29,7 @@ function constrain(point, viewport, minimized) {
   };
 }
 
-export default function WhalePet() {
+export default function WhalePet({ dock = false }) {
   const [ready, setReady] = useState(false);
   const [minimized, setMinimized] = useState(false);
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
@@ -51,7 +51,7 @@ export default function WhalePet() {
   const reactionTimer = useRef(null);
   const greetingId = useId();
   const life = useCompanionLife({
-    active: ready && !minimized && !paused && !dragging && !landing && !chatOpen,
+    active: ready && !dock && !minimized && !paused && !dragging && !landing && !chatOpen,
     pet, drag, viewport, constrain, setPosition, setMessage,
   });
   const pose = dragging ? 'carried' : landing ? 'landing' : life.pose || (happy ? 'greet' : 'rest');
@@ -264,9 +264,17 @@ export default function WhalePet() {
       data-chat={chatOpen}
       aria-label="deepseek 桌宠"
       className={`${styles.pet} ${paused ? styles.paused : ''}`}
-      style={{ left: x, top: y, width: size, height: size }}
+      style={dock && !chatOpen ? undefined : { left: x, top: y, width: size, height: size }}
+      data-docked={dock && !chatOpen}
     >
-      {minimized ? (
+      {dock && !chatOpen ? (
+        <button className={styles.restore} ref={character} onClick={event => {
+          if (minimized) toggleMinimized();
+          toggleChat(event);
+        }} aria-label="和 deepseek 聊天" title="和 deepseek 聊天">
+          <WhaleArt still />
+        </button>
+      ) : minimized ? (
         <button className={styles.restore} onClick={toggleMinimized} aria-label="唤醒 deepseek 桌宠" title="唤醒 deepseek">
           <WhaleArt still />
         </button>

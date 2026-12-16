@@ -17,6 +17,12 @@
 
 .pet[data-chat='true'] { z-index: 10000; }
 
+.pet[data-docked='true'] { top: 9px; right: 156px; }
+.pet[data-docked='true'] .restore { height: 42px; width: 42px; }
+@media (max-width: 996px) {
+  .pet[data-docked='true'] { right: 16px; }
+}
+
 .pet button {
   font: inherit;
   -webkit-tap-highlight-color: transparent;

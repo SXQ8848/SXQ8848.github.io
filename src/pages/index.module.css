@@ -1,12 +1,13 @@
 /* ---- Hero Section ---- */
 .hero {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  justify-content: center;
+  gap: 2rem;
   min-height: calc(100vh - 60px);
   position: relative;
   overflow: hidden;
-  padding: 2rem;
+  padding: 1.25rem 1.25rem 4rem;
 }
 
 /* ---- Floating Particles ---- */
@@ -44,6 +45,7 @@
 
 /* ---- Glass Card ---- */
 .heroCard {
+  margin: auto 0;
   background: var(--sxq-card-bg);
   backdrop-filter: blur(8px);
   border: 1px solid var(--sxq-card-border);
@@ -155,7 +157,9 @@
 /* ---- Mobile ---- */
 @media screen and (max-width: 600px) {
   .hero {
-    min-height: 80vh;
+    min-height: calc(100svh - 60px);
+    padding: 0.6rem 0.875rem 7rem;
+    gap: 1.5rem;
   }
   .heroCard {
     padding: 2rem 1.5rem;

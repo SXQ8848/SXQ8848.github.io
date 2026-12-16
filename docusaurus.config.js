@@ -1,5 +1,25 @@
 const lightCodeTheme = require('prism-react-renderer/themes/github');
 const darkCodeTheme = require('prism-react-renderer/themes/dracula');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+
+// React 18's streaming renderer can split Chinese text and accessible names
+// with NUL bytes (facebook/react#31134). Only repair generated HTML.
+function cleanRenderedHtml() {
+  return {
+    name: 'clean-rendered-html',
+    async postBuild({ outDir }) {
+      const files = await fs.readdir(outDir, { recursive: true });
+      for (const file of files) {
+        if (!file.endsWith('.html')) continue;
+        const target = path.join(outDir, file);
+        const html = await fs.readFile(target, 'utf8');
+        if (html.includes('\0')) await fs.writeFile(target, html.replaceAll('\0', ''));
+      }
+    },
+  };
+}
+
 module.exports = async function createConfig() {
   const { default: remarkMath } = await import('remark-math');
   const { default: rehypeKatex } = await import('rehype-katex');
@@ -15,6 +35,7 @@ module.exports = async function createConfig() {
     onBrokenLinks: 'warn',
     onBrokenMarkdownLinks: 'warn',
     trailingSlash: false,
+    plugins: [cleanRenderedHtml],
     presets: [
       [
         '@docusaurus/preset-classic',

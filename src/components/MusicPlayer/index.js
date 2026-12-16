@@ -27,7 +27,7 @@ function saveState(state) {
   } catch {}
 }
 
-export default function MusicPlayer() {
+export default function MusicPlayer({ dock = false }) {
   const audioRef = useRef(null);
   const wrapRef = useRef(null);
   const dragRef = useRef({ dragging: false, startX: 0, startY: 0, origX: 0, origY: 0 });
@@ -228,8 +228,9 @@ export default function MusicPlayer() {
       {/* Player */}
       <div
         ref={wrapRef}
-        onMouseDown={onDragStart}
+        onMouseDown={dock && mini ? undefined : onDragStart}
         className={styles.player}
+        data-docked={dock && mini}
       >
         <audio ref={audioRef} src={song.src} preload="auto" />
 
@@ -245,7 +246,7 @@ export default function MusicPlayer() {
           <VinylDisc
             cover={song.cover}
             playing={playing}
-            size={MINI_SIZE}
+            size={dock ? 38 : MINI_SIZE}
             onClick={() => setMini(false)}
           />
         ) : (
