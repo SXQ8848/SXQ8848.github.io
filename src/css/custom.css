@@ -185,34 +185,7 @@ html {
 /* Keep the calculator one tap away, including on the mobile navbar. */
 .navbar__link.navbar-rc-filter {
   display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 7px 13px;
-  border: 1px solid var(--sxq-card-border);
-  border-radius: 10px;
-  background: var(--sxq-tooltip-bg);
-  color: var(--ifm-color-primary);
-  font-size: .94rem;
-  font-weight: 650;
-  text-shadow: none;
   white-space: nowrap;
-}
-
-.navbar__link.navbar-rc-filter::before {
-  content: '';
-  width: 19px;
-  height: 19px;
-  background: currentColor;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Cpath d='M2 15h4l4-10 6.2 18L20 12l2 3h4' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
-}
-
-.navbar__link.navbar-rc-filter:is(:hover, .navbar__link--active) {
-  background: var(--ifm-color-primary);
-  color: #fff !important;
-}
-
-html[data-theme='dark'] .navbar__link.navbar-rc-filter:is(:hover, .navbar__link--active) {
-  color: #0f172a !important;
 }
 
 @media (max-width: 480px) {
@@ -224,7 +197,6 @@ html[data-theme='dark'] .navbar__link.navbar-rc-filter:is(:hover, .navbar__link-
 
 @media (max-width: 360px) {
   .navbar__link.navbar-rc-filter { padding-inline: 6px; }
-  .navbar__link.navbar-rc-filter::before { display: none; }
   .navbar__brand { margin-right: 6px; }
 }
 
