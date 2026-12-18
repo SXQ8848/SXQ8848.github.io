@@ -12,13 +12,13 @@ export function WaveIcon() {
   );
 }
 
-export function Field({ name, field, update, compact = false }) {
+export function Field({ name, field, update }) {
   const symbol = { r: 'R', c: 'C', f: <>f<sub>c</sub></>, t: 'T' }[name];
   const label = labels[name];
   const invalid = parseField(name, field) === null;
   return (
     <div className={styles.field}>
-      <span className={styles.label}>{!compact && label + ' '}{symbol}</span>
+      <span className={styles.label}>{label} {symbol}</span>
       <div className={styles.control} data-invalid={invalid}>
         <input aria-label={label} aria-invalid={invalid} inputMode="decimal" autoComplete="off" spellCheck={false}
           maxLength={24} placeholder="数值" value={field.value}

@@ -69,6 +69,7 @@ module.exports = async function createConfig() {
           src: 'img/favicon-64.png',
         },
         items: [
+          { to: '/rc-filter', label: 'RC滤波计算器', position: 'left', className: 'navbar-rc-filter' },
           { href: 'https://github.com/SXQ8848/SXQ8848.github.io', label: 'GitHub', position: 'right' },
         ],
       },

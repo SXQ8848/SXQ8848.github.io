@@ -3,7 +3,6 @@ import Layout from '@theme/Layout';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import styles from './index.module.css';
 import HomeCards from '../components/Home/HomeCards';
-import QuickFilter from '../components/RcFilter/QuickFilter';
 
 function Typewriter({ texts, speed = 80, pause = 2000 }) {
   const [display, setDisplay] = useState('');
@@ -71,7 +70,6 @@ export default function Home() {
       <main>
         <section className={styles.hero}>
           <Particles />
-          <QuickFilter />
           <div className={styles.heroCard}>
             <img
               src={avatarUrl}
