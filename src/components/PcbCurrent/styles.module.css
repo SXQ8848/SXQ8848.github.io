@@ -1,0 +1,145 @@
+.modes.modes { grid-template-columns: repeat(3, 1fr); }
+.columns { grid-template-areas: "trace output" "trace detail" "vias detail"; grid-template-rows: auto auto 1fr; }
+.columns .traceFields { grid-area: trace; padding-bottom: 0; }
+.columns .viaFields { grid-area: vias; padding-top: 0; }
+.columns .headline { grid-area: output; padding-bottom: 0; }
+.columns .breakdown { grid-area: detail; padding-top: 0; }
+.grid, .pair, .drawing, .stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.grid { margin-top: 15px; gap: 12px 18px; }
+.field label {
+  display: block;
+  margin-bottom: 4px;
+  font-size: .91rem;
+  font-weight: 600;
+}
+.field input { width: 100%; padding-inline: 10px; }
+.field select { min-width: 4rem; padding-left: 7px; }
+.unit { font-size: .9rem; padding-inline: 7px 12px; color: var(--muted); }
+.viaTitle.viaTitle { margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--line); }
+.ambient { margin-top: 18px; }
+.ambient .field { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: center; }
+.ambient label { margin: 0; }
+.summary {
+  border-radius: 15px;
+  padding: 15px 18px 12px;
+  background: var(--wash);
+  color: var(--muted);
+  font-size: .875rem;
+}
+.pair { gap: 16px; }
+.pair > div, .stats span, .drawing span, .table { overflow-wrap: anywhere; }
+.pair strong {
+  display: block;
+  font-size: clamp(1.3rem, 2vw, 1.65rem);
+  color: var(--marked);
+  line-height: 1.35;
+}
+.pair small { font-size: .68em; }
+.status, .lossTitle {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+}
+.status {
+  color: var(--marked);
+  border-top: 1px solid color-mix(in srgb, var(--curve) 25%, transparent);
+  padding-top: 8px;
+  margin-top: 10px;
+}
+.status[data-short='true'] { color: var(--warn); }
+.status button { color: var(--accent); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+.drawing {
+  margin-top: 16px;
+  text-align: center;
+  color: var(--muted);
+  background-color: var(--input);
+  background-image: radial-gradient(var(--dot) .8px, transparent .9px);
+  background-size: 15px 15px;
+  padding: 10px 0;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+}
+.drawing > div { padding: 0 4px; }
+.drawing > div + div { border-left: 1px dashed var(--line); }
+.drawing svg { display: block; width: 100%; max-width: 182px; margin: auto; }
+.drawing text { text-anchor: middle; font-size: 12px; fill: currentColor; font-weight: 600; }
+.drawing strong { display: block; font-size: .9rem; color: var(--sxq-text-body); }
+.drawing span { display: block; font-size: .8rem; }
+.board { fill: var(--wash); stroke: var(--curve); }
+.copper { fill: #ed9f54; stroke: #aa581c; }
+.stats { gap: 6px 18px; margin: 14px 0 8px; font-size: .85rem; color: var(--muted); }
+.stats span { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 4px; }
+.stats strong { color: var(--sxq-text-body); }
+.lossTitle { margin: 17px 0 8px; }
+.lossTitle span { color: var(--muted); font-size: .86rem; }
+.table.table {
+  display: table;
+  width: 100%;
+  table-layout: fixed;
+  margin: 8px 0 0;
+  font-size: .86rem;
+  line-height: 1.4;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.table :is(th, td) {
+  padding: 8px 6px;
+  border: 0;
+  font-weight: inherit;
+  color: inherit;
+  text-align: center;
+}
+.table tr:nth-child(n) { background: none; }
+.table th, .table tr:nth-child(even) td { background: transparent !important; }
+.table thead { background: var(--subtle); color: var(--muted); font-weight: 600; }
+.table tbody :is(th, td) { border-top: 1px solid var(--line); }
+.table tr[data-selected='true'], .lossTitle + .table tbody tr:last-child {
+  background: var(--wash);
+  color: var(--marked);
+  font-weight: 650;
+}
+.comparison, .method { padding: 18px 30px; border-top: 1px solid var(--line); }
+.comparison .table { font-size: .94rem; margin-top: 14px; }
+.method { font-size: .9rem; color: var(--muted); }
+.method summary { font-size: .97rem; color: var(--accent); font-weight: 600; cursor: pointer !important; }
+.method p { margin-top: 10px; line-height: 1.8; }
+@media (max-width: 970px) {
+  .comparison, .method { padding: 18px; }
+  .grid { column-gap: 12px; }
+  .stats span { flex-direction: column; }
+}
+@media (max-width: 840px) {
+  .columns { grid-template-areas: "trace" "output" "vias" "detail"; grid-template-rows: auto; }
+  .columns .traceFields { border-bottom: 0; }
+  .columns .viaFields { padding-top: 20px; }
+  .viaFields .viaTitle { border-top: 0; padding: 0; margin: 0; }
+}
+@media (max-width: 540px) {
+  h1.heading { font-size: clamp(1rem, 4.8vw, 1.35rem); white-space: normal; }
+  .comparison, .method { padding: 16px; }
+  .comparison > div { flex-wrap: wrap; }
+  .comparison .table, .table.table { font-size: .8rem; }
+  .table :is(th, td) { padding: 8px 3px; }
+  .field select { min-width: 3.3rem; font-size: .86rem; padding-left: 3px; }
+  .field input { padding-inline: 6px; }
+  .summary { padding: 12px; font-size: .82rem; }
+  .pair { gap: 8px; }
+  .drawing span { font-size: .75rem; }
+  .stats { gap: 5px 8px; }
+}
+@media (max-width: 365px) {
+  .grid { column-gap: 8px; }
+  .field input { padding-inline: 4px; }
+  .field select { min-width: 3rem; padding-left: 1px; }
+  .unit { padding-inline: 4px 8px; }
+  .pair strong { font-size: 1.13rem; }
+  .table.table { font-size: .74rem; }
+}

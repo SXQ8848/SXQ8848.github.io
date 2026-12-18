@@ -182,22 +182,34 @@ html {
   color: #6ee7b7 !important;
 }
 
-/* Keep the calculator one tap away, including on the mobile navbar. */
-.navbar__link.navbar-rc-filter {
+/* Keep both calculators directly accessible on small screens. */
+.navbar__link:is(.navbar-rc-filter, .navbar-pcb-current) {
   display: inline-flex;
   white-space: nowrap;
 }
 
-@media (max-width: 480px) {
-  .navbar__link.navbar-rc-filter { font-size: .875rem; padding-inline: 9px; }
-  /* Leave room for the two docked controls on the calculator page. */
-  .navbar__items:has(.navbar-rc-filter.navbar__link--active) .navbar__title { display: none; }
-  .navbar__items:has(.navbar-rc-filter.navbar__link--active) .navbar__logo { margin-right: 0; }
+html[data-theme='light'] .navbar__items:has(.navbar__link--active) .navbar__link:is(.navbar-rc-filter, .navbar-pcb-current):hover {
+  color: var(--ifm-color-primary) !important;
 }
 
-@media (max-width: 360px) {
-  .navbar__link.navbar-rc-filter { padding-inline: 6px; }
+@media (max-width: 600px) {
+  .navbar__link:is(.navbar-rc-filter, .navbar-pcb-current) { font-size: .875rem; padding-inline: 6px; }
   .navbar__brand { margin-right: 6px; }
+  .navbar__items:has(:is(.navbar-rc-filter, .navbar-pcb-current).navbar__link--active) .navbar__title { display: none; }
+}
+
+@media (max-width: 450px) {
+  .theme-layout-navbar-left .navbar__title { display: none; }
+  .theme-layout-navbar-left .navbar__logo { margin-right: 0; }
+  /* Stack the text links next to the logo when music and pet are docked. */
+  .navbar__items:has(:is(.navbar-rc-filter, .navbar-pcb-current).navbar__link--active) {
+    display: grid;
+    grid-template-columns: auto auto 1fr;
+    grid-template-rows: 1fr 1fr;
+    align-self: center;
+  }
+  .theme-layout-navbar-left :is(.navbar__brand, .navbar__toggle) { grid-row: 1 / 3; }
+  .navbar__link:is(.navbar-rc-filter, .navbar-pcb-current) { padding: 2px 4px; width: fit-content; line-height: 20px; }
 }
 
 /* ---- Footer ---- */

@@ -70,6 +70,7 @@ module.exports = async function createConfig() {
         },
         items: [
           { to: '/rc-filter', label: 'RC滤波计算器', position: 'left', className: 'navbar-rc-filter' },
+          { to: '/pcb-current', label: '线宽过孔计算器', position: 'left', className: 'navbar-pcb-current' },
           { href: 'https://github.com/SXQ8848/SXQ8848.github.io', label: 'GitHub', position: 'right' },
         ],
       },

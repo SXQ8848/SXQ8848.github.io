@@ -10,7 +10,7 @@ import styles from './Root.module.css';
 // ==================== 根组件 ====================
 export default function Root({ children }) {
   const { pathname } = useLocation();
-  const dock = pathname === '/rc-filter' || pathname === '/rc-filter/';
+  const dock = ['/rc-filter', '/pcb-current'].includes(pathname.replace(/\/$/, ''));
   return (
     <>
       {/* Prefetch the other theme's background so toggle is instant */}
