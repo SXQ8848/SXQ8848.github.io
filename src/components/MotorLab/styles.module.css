@@ -35,7 +35,19 @@
   padding: clamp(1rem, 2.3vw, 2rem);
 }
 :global(html[data-theme='dark']) :global(article):has(.lab) { background: rgba(13, 25, 45, .94); }
+:global(article):has(.lab) table { display: block; overflow-x: auto; }
 :global(article):has(.lab) :is(th, td) { min-width: 7em; padding: .62em .75em; }
+/* Keep the motor names visible as the comparison columns scroll. */
+:global(article):has(.lab) table:has(th:nth-child(5)) :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 6em;
+  background: #eaf3f7 !important;
+}
+:global(html[data-theme='dark']) :global(article):has(.lab) table:has(th:nth-child(5)) :is(th, td):first-child {
+  background: #162b43 !important;
+}
 :global(article):has(.lab) :global(.katex-display) { overflow: auto hidden; padding: .4em 0; }
 :global(article):has(.lab) h2 { margin-top: 2em; }
 :global(body):has(.lab) :global(.navbar) { background: var(--sxq-tooltip-bg) !important; }
