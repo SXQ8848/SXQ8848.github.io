@@ -10,7 +10,7 @@ import styles from './Root.module.css';
 // ==================== 根组件 ====================
 export default function Root({ children }) {
   const { pathname } = useLocation();
-  const dock = ['/rc-filter', '/pcb-current'].includes(pathname.replace(/\/$/, ''));
+  const dock = ['/rc-filter', '/pcb-current', '/docs/learning/hardware/motors'].includes(pathname.replace(/\/$/, ''));
   return (
     <>
       {/* Prefetch the other theme's background so toggle is instant */}
@@ -20,7 +20,7 @@ export default function Root({ children }) {
       </Head>
 
       {/* 背景层 — 跟随 data-theme 切换图片与透明度 */}
-      <div className={styles.bgLayer} />
+      <div className={styles.bgLayer} data-tools-docked={dock || undefined} />
 
       <RainbowTrail />
       <MusicPlayer dock={dock} />

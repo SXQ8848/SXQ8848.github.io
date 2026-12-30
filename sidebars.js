@@ -25,6 +25,7 @@ const sidebars = {
           items: [
             'learning/hardware/schematic-basics',
             'learning/hardware/Communication_protocol',
+            'learning/hardware/motors',
           ],
         },
       ],

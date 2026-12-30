@@ -188,21 +188,21 @@ html {
   white-space: nowrap;
 }
 
-html[data-theme='light'] .navbar__items:has(.navbar__link--active) .navbar__link:is(.navbar-rc-filter, .navbar-pcb-current):hover {
+html[data-theme='light'] body:has([data-tools-docked]) .navbar__link:is(.navbar-rc-filter, .navbar-pcb-current):hover {
   color: var(--ifm-color-primary) !important;
 }
 
 @media (max-width: 600px) {
   .navbar__link:is(.navbar-rc-filter, .navbar-pcb-current) { font-size: .875rem; padding-inline: 6px; }
   .navbar__brand { margin-right: 6px; }
-  .navbar__items:has(:is(.navbar-rc-filter, .navbar-pcb-current).navbar__link--active) .navbar__title { display: none; }
+  body:has([data-tools-docked]) .theme-layout-navbar-left .navbar__title { display: none; }
 }
 
 @media (max-width: 450px) {
   .theme-layout-navbar-left .navbar__title { display: none; }
   .theme-layout-navbar-left .navbar__logo { margin-right: 0; }
   /* Stack the text links next to the logo when music and pet are docked. */
-  .navbar__items:has(:is(.navbar-rc-filter, .navbar-pcb-current).navbar__link--active) {
+  body:has([data-tools-docked]) .theme-layout-navbar-left {
     display: grid;
     grid-template-columns: auto auto 1fr;
     grid-template-rows: 1fr 1fr;
