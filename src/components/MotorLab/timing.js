@@ -1,5 +1,6 @@
 import {dcMotor, direction, frame, sinusoidal} from './switching.js';
 import {motors, sample} from './motion.js';
+import {dcCycle} from './brushedDecay.js';
 
 // Teaching example, in microseconds. One period is viewed at a fixed rotor
 // position. The carrier and the mechanical clock are slowed independently.
@@ -29,7 +30,7 @@ function switchAt(cmd,us) {
 // Positive phase current leaves the bridge. With both MOSFETs off it enters
 // the switch node via the low-side diode. Negative current takes the high side.
 function route(gate,i) {
-  return gate==='D' ? (sign(i)>0?'-':sign(i)<0?'+':'Z') : gate;
+  return gate==='D' || gate==='F' ? (sign(i)>0?'-':sign(i)<0?'+':'Z') : gate;
 }
 
 function voltage(gates, currents) {
@@ -73,6 +74,10 @@ function currentsInPeriod(intervals,reference) {
 
 export function cycleAt(kind, control) {
   const base=frame(kind,control);
+  if(dcMotor(kind) && control.mode<2) {
+    const model=dcCycle(kind,control,period,blank);
+    return {...model,base,startUs:control.decay?model.dc.fall+1.5:25};
+  }
   const commandsByLeg=commands(kind,control,base);
   const edges=unique(commandsByLeg.flatMap(c=>c.fixed?[]:[c.rise,c.fall]));
   const cuts=unique([0,...edges,...edges.map(x=>x+blank),period]);
@@ -97,25 +102,31 @@ export function timedFrame(kind,control) {
   const n=intervals.findIndex(p=>us<p.end || p.end===period);
   const part=intervals[n];
   const fraction=(us-part.start)/part.dt;
-  const winding=points[n].y.map((v,k)=>v+fraction*(points[n+1].y[k]-v));
+  const winding=cycle.dc?[cycle.dc.sample(part,us-part.start)]:
+    points[n].y.map((v,k)=>v+fraction*(points[n+1].y[k]-v));
   const values=winding.length===3?winding:winding.flatMap(i=>[i,-i]);
   const legs=part.gates.map((g,k)=>{
     const i=values[k];
     const path=route(g,i);
     const id=path==='Z'?null:2*k+(path==='+'?1:2);
-    return {gate:g,path,i,q:g==='D'?null:id,diode:g==='D'?id:null};
+    const off=g==='D'||g==='F';
+    return {gate:g,path,i,q:off?null:id,diode:off?id:null};
   });
   const dead=legs.some(l=>l.gate==='D');
-  const decay=!dead && !legs.some(l=>l.gate==='+') && legs.some(l=>l.gate==='-');
+  const fast=legs.some(l=>l.gate==='F');
+  const coast=fast && !sign(winding[0]);
+  const decay=fast || (!dead && !legs.some(l=>l.gate==='+') && legs.some(l=>l.gate==='-'));
   const bits=part.gates.map(g=>g==='+'?'1':'0').join('');
   const active=dead?-1:base.slots?.findIndex(s=>s.bits===bits);
-  const info=dead?'死区':base.slots?bits+((active===0||active===3)?' 续流':' 有效矢量'):
+  const info=coast?'电流已归零':fast?'快续流':dead?'死区':base.slots?bits+((active===0||active===3)?' 续流':' 有效矢量'):
     control.mode>=2?base.info:kind==='bldc'?'第 '+(base.state.sector+1)+' 步'+(decay?' 续流':''):
     kind==='stepper'?['A+','B+','A−','B−'][base.state.phase]+(decay?' 续流':' 励磁'):
-    decay?'下管续流':control.mode===1?'反转驱动':'正转驱动';
-  const state=dcMotor(kind)?{...base.state,polarity:legs.map(l=>l.path==='-'?'−':l.path).join('')}:
+    decay?'慢续流':control.mode===1?'反转驱动':'正转驱动';
+  const state=dcMotor(kind)?{...base.state,current:sign(winding[0])?base.state.current:0,
+    polarity:legs.map(l=>l.path==='-'?'−':l.path).join('')}:
     {...base.state,currents:winding};
-  return {...base,state,legs,info,active,dead,decay,us,cycle,winding};
+  const voltage=cycle.dc ? (coast?0:part.v[0]*cycle.dc.vm) : undefined;
+  return {...base,state,legs,info,active,dead,decay,fast,coast,voltage,us,cycle,winding};
 }
 
 export function overviewPosition(kind,t) {

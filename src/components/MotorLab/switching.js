@@ -3,7 +3,8 @@ import { motors, sample } from './motion.js';
 export const dcMotor = kind => kind === 'brushed' || kind === 'coreless';
 export const sinusoidal = kind => !dcMotor(kind) && kind !== 'stepper' && kind !== 'bldc';
 export const names = ['正转', '反转', '滑行', '制动'];
-export const initial = { t: 0, play: false, rate: 1, mode: 0, decay: false, slot: -1, us:null, focus:-1, inspect:false };
+export const initial = { t: 0, play: false, rate: 1, mode: 0, decay: false, slot: -1, us:null, focus:-1, inspect:false,
+  strategy:0, fastPercent:50 };
 export const direction = i => Math.abs(i) < 1e-8 ? 0 : Math.sign(i);
 
 export function advance(kind, t, delta) {

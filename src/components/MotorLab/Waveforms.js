@@ -1,5 +1,6 @@
 import React, {useMemo} from 'react';
 import {dcMotor} from './switching';
+import {afterTurnOff,strategies} from './brushedDecay';
 import {overview, overviewPosition, period, blank} from './timing';
 import css from './waves.module.css';
 
@@ -41,6 +42,7 @@ function Gates({drive,a,b}) {
       const g=seg.gates[index];
       const on=g===gate;
       if(g==='D') dead.push(<rect key={x1} x={x1} width={x2-x1} height="30" fill="var(--dead)" opacity=".31"/>);
+      if(g==='F') dead.push(<rect key={x1} x={x1} width={x2-x1} height="30" fill="var(--out)" opacity=".12"/>);
       if(on)fills.push(<rect key={x1} x={x1} y="5" width={x2-x1} height="20" fill="currentColor" opacity=".10"/>);
       line+=(first?'':'V')+(on?5:25)+'H'+x2;
       first=false;
@@ -55,8 +57,49 @@ function Cursor({x}) {
   return <i aria-hidden="true" className={css.cursor} style={{left:Math.max(0,Math.min(1,x))*100+'%'}}/>;
 }
 
+function Armature({drive,a,b}) {
+  const {cycle:{dc,intervals},winding}=drive;
+  const y=value=>fmt(dc.sign>0?28-value/dc.range*26:2-value/dc.range*26);
+  const path=dc.trace.map((p,k)=>(k?'L':'M')+xOf(p.us,a,b)+' '+y(p.y[0])).join('');
+  return <Track label="电枢" color="var(--in)" value={Math.round(winding[0]*1000)+' mA'}>
+    {intervals.map(p=>{
+      const dead=p.gates.includes('D');
+      if(!dead && p.level>0)return null;
+      return <rect key={p.start} x={xOf(p.start,a,b)} width={1000*p.dt/(b-a)} height="30"
+        fill={dead?'var(--dead)':p.level<0?'var(--out)':'var(--in)'} opacity={dead ? .28 : .12}/>;
+    })}
+    <line x2="1000" y1={y(dc.mean)} y2={y(dc.mean)} stroke="var(--muted)" strokeDasharray="4 5" opacity=".6"/>
+    <path d={path} vectorEffect="non-scaling-stroke"/>
+  </Track>;
+}
+
+function DecayComparison({dc,percent}) {
+  const times=[0,dc.off,dc.off*percent/100];
+  const start=afterTurnOff(dc,0,0);
+  const tones=['var(--in)','var(--out)','var(--dead)'];
+  return <details className={css.overview}>
+    <summary>同一起始电流下，哪种方式下降得快？</summary>
+    <div className={css.note}>从关断瞬间的 {Math.round(1000*start)} mA 开始，比较 {dc.off} µs 后剩余的电流。混合续流的快段占 {percent}%。</div>
+    <div className={css.envelope}>
+      <div className={css.channels}>
+        <div className={css.axis}><span>{start} A</span><span>0</span></div>
+        <svg role="img" aria-label="关断后慢续流、快续流和混合续流的电流对比" viewBox="0 0 1000 92" preserveAspectRatio="none">
+          {times.map((time,k)=><path key={k} style={{color:tones[k]}} vectorEffect="non-scaling-stroke"
+            strokeDasharray={k===2?'5 5':undefined} d={Array.from({length:101},(_,i)=>
+              (i?'L':'M')+10*i+' '+fmt(87-81*afterTurnOff(dc,dc.off*i/100,time)/start)).join('')}/>)}
+        </svg>
+      </div>
+      <Scale a={0} b={dc.off}/>
+      <div className={css.results}>
+        {times.map((time,k)=><span key={k} style={{color:tones[k]}}>{strategies[k]} {Math.round(afterTurnOff(dc,dc.off,time)*1000)} mA</span>)}
+      </div>
+    </div>
+  </details>;
+}
+
 function Currents({kind,drive,a,b}) {
   const {cycle,winding}=drive;
+  if(cycle.dc)return <Armature drive={drive} a={a} b={b}/>;
   const names=dcMotor(kind)?['电枢']:kind==='stepper'?['A','B']:['U','V','W'];
   return names.map((name,k)=>{
     const ref=cycle.base.legs[winding.length===3?k:2*k].i;
@@ -95,10 +138,10 @@ function Envelope({kind,control}) {
 
 export default function Waveforms({kind,drive}) {
   const {us,cycle,control:c,update,legs,dead,decay}=drive;
-  const {edges}=cycle;
+  const {edges,dc}=cycle;
   const fixed=!edges.length;
   const zoom=c.focus>=0;
-  const a=zoom?Math.min(period-6,c.focus-2.5):0;
+  const a=zoom?Math.max(0,Math.min(period-6,c.focus-2.5)):0;
   const b=zoom?a+6:period;
   const diodes=legs.filter(l=>l.diode!==null).map(l=>'Q'+l.diode);
   const paused=()=>({play:false,inspect:false});
@@ -113,15 +156,16 @@ export default function Waveforms({kind,drive}) {
     update({...paused(),focus,us:focus+blank/2});
   }
   const replay=c.play && c.inspect;
-  const label=dead?(diodes.length?diodes.join('、')+' 体二极管续流':'桥臂死区，电流过零'):
+  const label=drive.coast?'电流归零，二极管截止':drive.fast?diodes.join('、')+' 体二极管回灌 VM':
+    dead?(diodes.length?diodes.join('、')+' 体二极管续流':'桥臂死区，电流过零'):
     fixed?c.mode===2?'滑行，电流已衰减':'制动，低侧短接':
-    decay?'下管同步续流':legs.every(l=>l.gate==='+')?'上管同步续流':'驱动';
-  return <section className={css.scope} data-scope={kind} data-us={us} data-dead={dead} aria-label="MOS 管栅极与绕组电流">
+    decay?(dc && Math.abs(drive.winding[0])<1e-8?'下管短接，电流为零':'下管同步续流'):legs.every(l=>l.gate==='+')?'上管同步续流':'驱动';
+  return <section className={css.scope} data-scope={kind} data-us={us} data-dead={dead} data-dc={!!dc} aria-label="MOS 管栅极与绕组电流">
     <div className={css.heading}>
-      <b>栅极 PWM</b><span>{fixed?'恒定电平':'20 kHz　死区 1 µs'}</span>
+      <b>栅极 PWM</b><span>{fixed?'恒定电平':dc?.strategy===1?'20 kHz　关断高阻':'20 kHz　死区 1 µs'}</span>
       <div>
         <button type="button" disabled={fixed} aria-pressed={zoom}
-          onClick={()=>zoom?update({...paused(),focus:-1}):edge(false)}>{zoom?'完整周期':'放大死区'}</button>
+          onClick={()=>zoom?update({...paused(),focus:-1}):edge(false)}>{zoom?'完整周期':dc?.strategy?'放大关断':'放大死区'}</button>
         {zoom&&<button type="button" onClick={()=>edge(true)}>下一处</button>}
         <button type="button" disabled={fixed} onClick={()=>update(replay?paused():{us:a,inspect:true,play:true})}>
           {replay?'暂停波形':'慢放波形'}
@@ -146,7 +190,13 @@ export default function Waveforms({kind,drive}) {
         }}><Cursor x={(us-a)/(b-a)}/></div>
     </div>
     <Scale a={a} b={b}/>
-    <div className={css.note}>紫色带内同一桥臂两管均关断。拖动游标看回路，慢放时固定转子位置。电流按参考峰值归一化，纹波已放大。</div>
+    {dc ? <>
+      <div className={css.note}>
+        {dc.vm} V　{dc.r} Ω　{dc.l} µH　平均 {Math.round(dc.mean*1000)} mA　峰峰值 {Math.round(1000*(Math.max(...cycle.points.map(p=>p.y[0]))-Math.min(...cycle.points.map(p=>p.y[0]))))} mA
+      </div>
+      <div className={css.note}>端电压取 OUT1 减 OUT2，电枢电流从 OUT1 流向 OUT2 为正。橙底为全关断，青底为低侧短接，紫底为死区。关断段从 40 µs 跨到下一周期的 10 µs。按低速、反电动势约为零估算。</div>
+      <DecayComparison dc={dc} percent={c.fastPercent}/>
+    </> : <div className={css.note}>紫色带内同一桥臂两管均关断。拖动游标看回路，慢放时固定转子位置。电流按参考峰值归一化，纹波已放大。</div>}
     <details className={css.overview}>
       <summary>{kind==='linear'?'一个往返周期':dcMotor(kind)?'转子一圈':'一个电周期'}的{dcMotor(kind)?'单线圈':'绕组'}电流</summary>
       <Envelope kind={kind} control={c}/>

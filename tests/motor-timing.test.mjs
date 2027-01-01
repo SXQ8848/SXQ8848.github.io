@@ -44,8 +44,14 @@ test('waveform integrals are periodic, preserve the reference and balance at the
     const c=cycleAt(kind,{...initial,t:k/60});
     c.points[0].y.forEach((v,index)=>{
       near(c.points.at(-1).y[index],v);
-      const mean=c.intervals.reduce((a,seg,n)=>a+seg.dt*(c.points[n].y[index]+c.points[n+1].y[index])/2,0)/period;
-      near(mean,c.base.legs[c.base.legs.length===3?index:2*index].i);
+      if(c.dc) {
+        // The brushed motor uses an exponential RL response in amperes.
+        // With ideal low-side recirculation its mean is the mean drive voltage / R.
+        near(c.dc.mean,(30-blank)/period*c.dc.vm/c.dc.r);
+      } else {
+        const mean=c.intervals.reduce((a,seg,n)=>a+seg.dt*(c.points[n].y[index]+c.points[n+1].y[index])/2,0)/period;
+        near(mean,c.base.legs[c.base.legs.length===3?index:2*index].i);
+      }
     });
     for(const p of c.points)if(p.y.length===3)near(p.y.reduce((a,b)=>a+b,0),0);
     for(const seg of c.intervals){

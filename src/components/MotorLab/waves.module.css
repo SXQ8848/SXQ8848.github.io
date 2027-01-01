@@ -40,6 +40,10 @@
 }
 .track svg { max-height: 29px; }
 .track[data-high] svg { max-height: 24px; }
+.scope[data-dc=true] .track:not([data-high]),
+.scope[data-dc=true] .track:not([data-high]) svg { height: 66px; max-height: 66px; }
+.scope[data-dc=true] .track > span:last-child { font-size: .78rem; white-space: nowrap; }
+.results { display: flex; flex-wrap: wrap; gap: .4rem 1.25rem; font-weight: 600; }
 .track[data-high]:nth-child(even) svg { border-bottom: 1px solid var(--line); }
 .track path, .channels path[vector-effect] { stroke: currentColor; fill: none; stroke-width: 1.8; }
 .cursorArea {

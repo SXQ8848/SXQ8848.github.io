@@ -17,7 +17,7 @@ function makeClock(kind) {
       const sign = dcMotor(kind) && value.mode===1 ? -1 : 1;
       then = now;
       if(value.inspect) {
-        const end=value.focus>=0?Math.min(period,value.focus+3.5):period;
+        const end=value.focus>=0?Math.min(period,Math.max(6,value.focus+3.5)):period;
         const us=Math.min(end,value.us+elapsed*(value.focus>=0?6:period)/6600);
         emit({...value,us,play:us<end});
         if(us===end) { handle=undefined; return; }
@@ -43,7 +43,7 @@ function makeClock(kind) {
     }
   }
   function update(patch) {
-    const reset=['t','mode','slot','decay'].some(key=>key in patch);
+    const reset=['t','mode','slot','decay','strategy','fastPercent'].some(key=>key in patch);
     const next={...value,...(reset?{us:null,focus:-1,inspect:false}:{}),...patch};
     if(next.play && next.us===null) next.us=timedFrame(kind,next).us;
     emit(next);

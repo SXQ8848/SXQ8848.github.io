@@ -112,8 +112,8 @@ function HBridge({legs,pair,step}) {
       const start=k?left:46;
       const hi=leg.path==='+'?leg.i:0, lo=leg.path==='-'?-leg.i:0;
       return <g key={k}>
-        <Trace d={'M'+start+' 24H'+x} i={total(legs.slice(k),'+')} arrow={k?[mid,24,0]:undefined}/>
-        <Trace d={'M'+start+' 236H'+x} i={total(legs.slice(k),'-')} arrow={k?[mid,236,0]:undefined}/>
+        <Trace d={'M'+start+' 24H'+x} i={total(legs.slice(k),'+')} arrow={k?[mid,24,0]:[56,24,0]}/>
+        <Trace d={'M'+start+' 236H'+x} i={total(legs.slice(k),'-')} arrow={k?[mid,236,0]:[56,236,0]}/>
         <g transform={'translate('+x+' 0)'}>
           <Trace d="M0 24V48M0 106V130" i={hi} arrow={[0,36,90]}/>
           <Trace d="M0 130V154M0 212V236" i={lo} tone={direction(lo)?(lo>0?'var(--in)':'var(--out)'):undefined} arrow={[0,224,90]}/>
@@ -147,7 +147,7 @@ export default function PowerFlow({kind,legs,detail}) {
   const on=legs.filter(l=>l.q).map(l=>'Q'+l.q).join('、');
   const diodes=legs.filter(l=>l.diode).map(l=>'Q'+l.diode+' 体二极管').join('、');
   return <svg className={s.power} data-power={kind} role="img" aria-label={'功率桥，'+(on?on+' 导通':'栅极均关断')+(diodes?'，'+diodes+' 续流':'')}
-    viewBox={step?'-5 0 564 258':dc?'-5 0 380 258':'0 0 600 405'}>
+    viewBox={step?'-5 0 572 258':dc?'-5 0 392 258':'0 0 600 405'}>
     {dc || step ? <>
       <HBridge legs={legs.slice(0,2)} pair={0} step={step}/>
       {step && <HBridge legs={legs.slice(2)} pair={1} step/>}

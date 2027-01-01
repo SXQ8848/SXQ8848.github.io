@@ -108,6 +108,11 @@
 .options { gap: 0; }
 .options button { min-width: 2.55rem; border-radius: 0; margin-left: -1px; padding: .32rem .55rem; font-size: .87rem; }
 .options button:first-child { margin-left: 0; }
+.dcControls { width: 100%; }
+.dcControls .modes { margin-bottom: 0; }
+.mix { display: flex; align-items: center; gap: .4rem .8rem; flex-wrap: wrap; margin: .5rem 0 0; font-size: .85rem; }
+.mix input { min-width: 6rem; flex: 1; accent-color: var(--trace); cursor: ew-resize !important; }
+.mix span:last-child { color: var(--muted); }
 .options button span, .caption { font-size: .8rem; font-variant-numeric: tabular-nums; }
 .options button span { display: inline-block; min-width: 3.5ch; }
 .caption { color: var(--muted); }
@@ -148,6 +153,8 @@
   .controls button, .controls select { font-size: .8rem; padding: .4rem .37rem; }
   .options button { min-width: 2.1rem; font-size: .82rem; padding: .4rem .33rem; }
   .caption { display: none; }
+  .mix span:last-child { flex-basis: 100%; }
+  .dcControls .modes { gap: .5rem; }
   .seek { flex: 0 0 100%; width: 100%; margin: .4rem 0; order: -1; }
   .card .viewport[data-zoom=true] .circuit { width: 740px; }
   .card .viewport[data-zoom=true] .power { width: 620px; }
