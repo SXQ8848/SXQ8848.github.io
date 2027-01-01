@@ -25,6 +25,7 @@ export default function RainbowTrail() {
 
     const onMove = (e) => {
       points.current.push({ x: e.clientX, y: e.clientY, t: Date.now() });
+      if (raf === undefined) raf = requestAnimationFrame(draw);
       if (points.current.length > TRAIL_LENGTH) {
         points.current.shift();
       }
@@ -59,9 +60,8 @@ export default function RainbowTrail() {
       }
 
       ctx.globalAlpha = 1;
-      raf = requestAnimationFrame(draw);
+      raf = pts.length ? requestAnimationFrame(draw) : undefined;
     };
-    raf = requestAnimationFrame(draw);
 
     return () => {
       window.removeEventListener('resize', resize);

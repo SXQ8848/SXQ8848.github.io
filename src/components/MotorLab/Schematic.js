@@ -158,7 +158,7 @@ function Inverter() {
 
 function DriverPins({kind,step,height,title}) {
   const drive=useDrive(kind);
-  return <div ref={drive.el} data-playing={drive.control.play} style={{'--speed':(.75/drive.control.rate)+'s'}}>
+  return <div ref={drive.el} data-playing={drive.control.play} data-pin-view={kind} style={{'--speed':(.75/drive.control.rate)+'s'}}>
     <Zoom title="电路图">
       <svg viewBox={'0 0 780 '+height} className={css.circuit} role="img" aria-label={title}>
         {step ? <Bipolar currents={drive.state.currents}/> : <Brushed cup={kind==='coreless'} current={drive.legs[0].i}/>}

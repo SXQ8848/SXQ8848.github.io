@@ -31,10 +31,14 @@
   --warning: #ffb899;
 }
 :global(article):has(.lab) {
-  background: rgba(250, 252, 255, .94);
+  position: relative;
+  isolation: isolate;
+  z-index: 1;
+  background: #fafcfe;
+  backdrop-filter: none;
   padding: clamp(1rem, 2.3vw, 2rem);
 }
-:global(html[data-theme='dark']) :global(article):has(.lab) { background: rgba(13, 25, 45, .94); }
+:global(html[data-theme='dark']) :global(article):has(.lab) { background: #0d192d; }
 :global(article):has(.lab) table { display: block; overflow-x: auto; }
 :global(article):has(.lab) :is(th, td) { min-width: 7em; padding: .62em .75em; }
 /* Keep the motor names visible as the comparison columns scroll. */

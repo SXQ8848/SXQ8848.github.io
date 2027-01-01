@@ -4,6 +4,7 @@
   --in: #007878;
   --accent: #a13f07;
   --idle: #91a2b1;
+  --dead: #8846ad;
   --panel: #e6f1fc;
   --ink: #192f47;
   --muted: #465d75;
@@ -26,6 +27,7 @@
   --in: #57d9c9;
   --accent: #ffb472;
   --idle: #647a8f;
+  --dead: #e2abff;
   --panel: #1a3553;
   --ink: #eef7ff;
   --muted: #b7cbe1;
@@ -82,8 +84,10 @@
 .card .motion { max-width: 240px; margin: auto; }
 .power { font: 600 18px ui-monospace, Consolas, monospace; }
 .power text { font-family: 'Segoe UI', system-ui, sans-serif; }
-.pulse { animation: travel var(--speed) linear infinite paused; }
-[data-playing=true] .pulse { animation-play-state: running; }
+.power [data-diode=true] .q { font-size: 20px !important; }
+.player, [data-pin-view] { contain: layout paint; isolation: isolate; }
+[data-visible=true] .pulse { animation: travel var(--speed) linear infinite paused; }
+[data-visible=true][data-playing=true] .pulse { animation-play-state: running; }
 @keyframes travel { to { stroke-dashoffset: -36; } }
 @media (prefers-reduced-motion: reduce) { .pulse { display: none; } }
 .stage[data-expanded=true] { grid-template-columns: minmax(0,1fr); }
@@ -91,20 +95,21 @@
 .stage[data-expanded=true] .motion { width: 120px; margin: 0; }
 .card .viewport[data-zoom=true] .power { width: max(100%, 865px); }
 .meter { min-width: 0; flex: 1; max-width: 270px; }
-.meter > span { display: inline-block; font-size: .85rem; margin-right: .55rem; }
+.meter > span { display: block; font-size: .85rem; white-space: nowrap; }
 .phase { line-height: 1.6; font: 14px/1.55 Consolas, monospace; }
 .phase > span:first-of-type { position: relative; flex: 1; height: 6px; background: var(--panel); }
 .phase i { position: absolute; height: 100%; }
 .phase span:first-of-type::after { content: ''; position: absolute; top: -2px; bottom: -2px; left: 50%; border-left: 1px solid var(--ink); }
-.phase span:last-child { text-align: right; min-width: 3.2em; }
+.phase span:last-child { text-align: right; min-width: 3.5em; }
 .status, .modes, .options { display: flex; align-items: center; flex-wrap: wrap; }
-.status { gap: .1em 1.1em; font-size: .93rem; padding-block: .48rem; }
+.status { display: grid; grid-template-columns: 8.1rem 10rem minmax(0,1fr); gap: .1em .5em; font-size: .91rem; padding-block: .48rem; }
 .status b { color: var(--accent); }
 .modes { justify-content: space-between; gap: .5rem; margin-bottom: .7rem; }
 .options { gap: 0; }
 .options button { min-width: 2.55rem; border-radius: 0; margin-left: -1px; padding: .32rem .55rem; font-size: .87rem; }
 .options button:first-child { margin-left: 0; }
 .options button span, .caption { font-size: .8rem; font-variant-numeric: tabular-nums; }
+.options button span { display: inline-block; min-width: 3.5ch; }
 .caption { color: var(--muted); }
 .controls { flex-wrap: wrap; gap: .4rem; }
 .controls button, .controls select { padding: .3rem .58rem; }
@@ -149,8 +154,8 @@
   .card .viewport[data-zoom=true] .section { width: 600px; }
   .top span { font-size: .81rem; }
   .options button span { display: block; font-size: .75rem; }
-  .status { gap: .1rem .6rem; font-size: .85rem; }
-  .status > span:last-child { flex-basis: 100%; }
+  .status { grid-template-columns: 7.1rem minmax(0,1fr); gap: .1rem .3rem; font-size: .82rem; }
+  .status > span:last-child { grid-column: 1 / -1; }
   .card .power text { font-weight: 700; }
   .viewport[data-zoom=false] .power .q { font-size: 25px; }
   .viewport[data-zoom=false] .power[data-power=stepper] .q { font-size: 23px; }

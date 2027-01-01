@@ -4,6 +4,7 @@ import {advance,dcMotor,direction,names} from './switching';
 import {useDrive} from './useDrive';
 import Movement from './Movement';
 import PowerFlow from './PowerFlow';
+import Waveforms from './Waveforms';
 import s from './motorAtlas.module.css';
 
 function Meter({kind,state}) {
@@ -16,7 +17,7 @@ function Meter({kind,state}) {
     {state.currents?.map((i,k)=>{
       const pct=Math.round(i*100);
       return <div className={s.phase} key={k}>
-        <b>{phase[k]}</b><span><i style={{left:Math.min(50,50+pct/2)+'%',width:Math.abs(pct)/2+'%',background:pct>0?'var(--out)':'var(--in)'}}/></span>
+        <b>{phase[k]}</b><span><i style={{left:Math.max(0,Math.min(50,50+pct/2))+'%',width:Math.min(50,Math.abs(pct)/2)+'%',background:pct>0?'var(--out)':'var(--in)'}}/></span>
         <span>{pct}%</span>
       </div>;
     })}
@@ -36,7 +37,7 @@ function Modes({kind,drive}) {
   if(slots) return <div className={s.modes}>
     <div className={s.options} aria-label="PWM 周期" role="group">
       {slots.map(({width,bits},i)=>
-        <button key={i} type="button" disabled={width<=1e-8} aria-pressed={active===i}
+        <button key={i} type="button" disabled={!drive.cycle.windows[i]} aria-pressed={active===i}
           onClick={()=>update({play:false,slot:i})}>{bits} <span>{Math.round(width*100)}%</span></button>)}
     </div>
     <span className={s.caption}>PWM 占时</span>
@@ -48,7 +49,7 @@ function Modes({kind,drive}) {
       <Toggles title={bldc?'六步换相':'整步励磁'} items={bldc?['1','2','3','4','5','6']:['A+','B+','A−','B−']}
         current={bldc?state.sector:state.phase}
         change={i=>update({play:false,t:bldc?(i+.5)/6:(offset+i)/200})}/>}
-    {(!dc || c.mode<2) && <Toggles title="PWM 区间" items={['驱动','续流']} current={Number(c.decay)}
+    {(!dc || c.mode<2) && <Toggles title="PWM 区间" items={['驱动','续流']} current={drive.dead?-1:Number(drive.decay)}
       change={i=>update({play:false,decay:Boolean(i)})}/>}
   </div>;
 }
@@ -59,9 +60,9 @@ function Status({kind,drive}) {
   const dc=dcMotor(kind);
   let path;
   if(dc) {
-    const inputs=control.decay?'11':['10','01','00','11'][control.mode];
+    const inputs=drive.decay?'11':['10','01','00','11'][control.mode];
     const route=control.mode===2?'OUT1、OUT2 高阻':legs[0].i>0?'OUT1 → M1 → OUT2':'OUT2 → M1 → OUT1';
-    path='IN1 / IN2 = '+inputs[0]+' / '+inputs[1]+'　'+route;
+    path=drive.dead?route:'IN1 / IN2 = '+inputs[0]+' / '+inputs[1]+'　'+route;
   } else if(kind==='stepper') {
     const p=state.phase%2?'B':'A';
     path=state.phase<2 ? p+'OUT1 → '+p+'OUT2' : p+'OUT2 → '+p+'OUT1';
@@ -71,7 +72,7 @@ function Status({kind,drive}) {
     if(floating) path+='，'+floating+' 悬空';
   }
   return <div className={s.status} data-current-path={path}>
-    <b>{info}</b><span>{on.length?on.join('、')+' 导通':'全部关断'}</span><span>{path}</span>
+    <b>{info}</b><span>{on.length?on.join('、')+' 导通':'栅极全关'}</span><span>{path}</span>
   </div>;
 }
 
@@ -81,7 +82,7 @@ export function Controls({kind,drive}) {
   const seek=t=>update({t,slot:-1,play:false});
   const step=delta=>seek(advance(kind,c.t,c.mode===1?-delta:delta));
   return <div className={s.controls}>
-    <button type="button" disabled={locked} onClick={()=>update({play:!c.play,slot:-1})}>{c.play?'暂停':'播放'}</button>
+    <button type="button" disabled={locked} onClick={()=>update({play:!c.play,inspect:false,focus:-1})}>{c.play?'暂停':'播放'}</button>
     <button type="button" onClick={()=>step(-1)}>上一步</button>
     <button type="button" onClick={()=>step(1)}>下一步</button>
     <input className={s.seek} aria-label={motors[kind][0]+'动画进度'} type="range" min="0" max="1" step="0.0001" value={c.t} onChange={e=>seek(Number(e.target.value))}/>
@@ -118,7 +119,7 @@ export default function Drive({kind,detail=false}) {
     <Modes kind={kind} drive={drive}/>
     <Controls kind={kind} drive={drive}/>
     {dc && c.mode>=2 && <div className={s.hint}>{c.mode===2?'滑行时四管关断。图示为续流结束后的状态。':'正转后切到制动，两只下管短接电机端子。图示为反电动势已建立反向电流的时刻。'}选正转或反转可继续播放。</div>}
-    {c.decay && <div className={s.hint}>假设绕组电流尚未衰减，两个下管同步续流。播放时只观察各步的续流区间。</div>}
-    {slots && <div className={s.hint}>{detail ? '按 U、V、W 排列，1 开上管，0 开下管。百分比是这个开关组合在一个 PWM 周期内所占的时间。' : '三位依次为 U、V、W，1 开上管，0 开下管。点击一段，保持转子位置看电流怎样走。播放时显示占时较长的有效矢量。'}</div>}
+    <Waveforms kind={kind} drive={drive}/>
+    {slots && <div className={s.hint}>{detail ? '按 U、V、W 排列，1 开上管，0 开下管。百分比是加入死区前的指令占时。' : '三位依次为 U、V、W，1 开上管，0 开下管。点击指令组合可定格。若死区占满该段，按钮置灰。'}</div>}
   </div>;
 }

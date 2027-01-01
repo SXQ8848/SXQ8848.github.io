@@ -2,7 +2,7 @@ import React from 'react';
 import {dcMotor, direction} from './switching';
 import s from './motorAtlas.module.css';
 
-const total = (items,gate) => items.reduce((sum,l)=>sum+(!gate || l.gate===gate ? l.i : 0),0);
+const total = (items,gate) => items.reduce((sum,l)=>sum+(!gate || l.path===gate ? l.i : 0),0);
 
 // Draw every path in its reference direction. The sign reverses both the
 // stationary arrows and the travelling dashes, including on the shared rails.
@@ -27,11 +27,12 @@ function Label({x,y,children,align='middle',small=false,tone}) {
 function Fet({x,y,leg,index,lower=false,detail=false}) {
   const id=2*index+(lower?2:1);
   const on=leg.q===id;
+  const diode=leg.diode===id;
   const i=on?(lower?-leg.i:leg.i):0;
   const color=on?'var(--accent)':'var(--idle)';
   const tone=direction(leg.i)<0?'var(--in)':'var(--out)';
   const p='ABC'[index];
-  return <g transform={'translate('+x+' '+y+')'} data-q={id} data-on={on} data-down={direction(i)}>
+  return <g transform={'translate('+x+' '+y+')'} data-q={id} data-on={on} data-diode={diode} data-down={direction(i)}>
     <g stroke={color} strokeWidth={on?2.8:2} fill="none">
       <path d="M0 -29V-14H-12M-12 14H0V29M-13 -19v10m0 4v10m0 4v10M-20 -18v36M-20 0H-36M-13 0H0V14"/>
       <path d="M-12 0l8 -4v8Z" fill={color}/>
@@ -43,7 +44,11 @@ function Fet({x,y,leg,index,lower=false,detail=false}) {
     </>}
     <circle cx="-35" r={on?4:2.4} fill={color}/>
     {on && <Trace i={i} tone={direction(i)?tone:undefined} d="M0 -29V-14H-13V14H0V29"/>}
-    <text className={s.q} x={8} y={6} fill={on?'var(--accent)':'var(--muted)'} fontSize={20}>Q{id}</text>
+    <text className={s.q} x={diode?5:8} y={6} fill={on?'var(--accent)':diode?'var(--dead)':'var(--muted)'} fontSize={20}>Q{id}</text>
+    {diode && <g>
+      <Trace d="M0 29V23H48V-23H0V-29" i={1} tone="var(--dead)"/>
+      <path d="M39 7H57L48 -7ZM38 -7H58" stroke="var(--dead)" fill="var(--dead)" strokeWidth="2"/>
+    </g>}
     {on && <path d="M9 12h26" stroke={color} strokeWidth="3"/>}
   </g>;
 }
@@ -63,8 +68,8 @@ function ThreePhase({legs,detail}) {
       </g>;
     })}
     {legs.map((leg,k)=>{
-      const high=leg.gate==='+'?leg.i:0;
-      const low=leg.gate==='-'?-leg.i:0;
+      const high=leg.path==='+'?leg.i:0;
+      const low=leg.path==='-'?-leg.i:0;
       const p='ABC'[k];
       return <g key={k} transform={'translate('+xs[k]+' 0)'}>
         <Trace d="M0 20V47M0 105V133" i={high} arrow={[0,34,90]}/>
@@ -105,7 +110,7 @@ function HBridge({legs,pair,step}) {
     {legs.map((leg,k)=>{
       const x=k?right:left;
       const start=k?left:46;
-      const hi=leg.gate==='+'?leg.i:0, lo=leg.gate==='-'?-leg.i:0;
+      const hi=leg.path==='+'?leg.i:0, lo=leg.path==='-'?-leg.i:0;
       return <g key={k}>
         <Trace d={'M'+start+' 24H'+x} i={total(legs.slice(k),'+')} arrow={k?[mid,24,0]:undefined}/>
         <Trace d={'M'+start+' 236H'+x} i={total(legs.slice(k),'-')} arrow={k?[mid,236,0]:undefined}/>
@@ -140,7 +145,8 @@ export default function PowerFlow({kind,legs,detail}) {
   const step=kind==='stepper';
   const dc=dcMotor(kind);
   const on=legs.filter(l=>l.q).map(l=>'Q'+l.q).join('、');
-  return <svg className={s.power} data-power={kind} role="img" aria-label={'功率桥，'+(on?on+' 导通':'全部关断')}
+  const diodes=legs.filter(l=>l.diode).map(l=>'Q'+l.diode+' 体二极管').join('、');
+  return <svg className={s.power} data-power={kind} role="img" aria-label={'功率桥，'+(on?on+' 导通':'栅极均关断')+(diodes?'，'+diodes+' 续流':'')}
     viewBox={step?'-5 0 564 258':dc?'-5 0 380 258':'0 0 600 405'}>
     {dc || step ? <>
       <HBridge legs={legs.slice(0,2)} pair={0} step={step}/>

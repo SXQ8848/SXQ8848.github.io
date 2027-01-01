@@ -1,5 +1,6 @@
 import {useEffect, useRef, useSyncExternalStore} from 'react';
-import {frame, initial, dcMotor} from './switching';
+import {initial, dcMotor} from './switching';
+import {period, timedFrame} from './timing';
 
 // A chapter has two readers of the same clock, one in each MDX subsection.
 // Never advance twice when both are visible, or while the chapter is offscreen.
@@ -11,10 +12,19 @@ function makeClock(kind) {
   let handle, then, media, observer;
   function tick(now) {
     if (now - then >= 40) {
-      const dt = Math.min(100,now-then)*value.rate/duration;
+      const elapsed = Math.min(100,now-then)*value.rate;
+      const dt = elapsed/duration;
       const sign = dcMotor(kind) && value.mode===1 ? -1 : 1;
       then = now;
-      emit({...value,t:(value.t+sign*dt+1)%1});
+      if(value.inspect) {
+        const end=value.focus>=0?Math.min(period,value.focus+3.5):period;
+        const us=Math.min(end,value.us+elapsed*(value.focus>=0?6:period)/6600);
+        emit({...value,us,play:us<end});
+        if(us===end) { handle=undefined; return; }
+      } else {
+        const us=(value.us+elapsed*period/2800)%period;
+        emit({...value,us,t:(value.t+sign*dt+1)%1});
+      }
     }
     handle=requestAnimationFrame(tick);
   }
@@ -33,7 +43,10 @@ function makeClock(kind) {
     }
   }
   function update(patch) {
-    emit({...value,...patch});
+    const reset=['t','mode','slot','decay'].some(key=>key in patch);
+    const next={...value,...(reset?{us:null,focus:-1,inspect:false}:{}),...patch};
+    if(next.play && next.us===null) next.us=timedFrame(kind,next).us;
+    emit(next);
     run();
   }
   function reduce() { if(media.matches) update({play:false}); }
@@ -43,7 +56,11 @@ function makeClock(kind) {
       media.addEventListener('change',reduce);
       document.addEventListener('visibilitychange',run);
       observer=new IntersectionObserver(entries=>{
-        entries.forEach(e=>e.isIntersecting ? visible.add(e.target) : visible.delete(e.target));
+        entries.forEach(e=>{
+          e.target.dataset.visible=String(e.isIntersecting);
+          if(e.isIntersecting) visible.add(e.target);
+          else visible.delete(e.target);
+        });
         run();
       });
       update({...initial, play:!media.matches});
@@ -78,5 +95,5 @@ export function useDrive(kind) {
   const el=useRef(null);
   const control=useSyncExternalStore(clock.subscribe,clock.get,clock.server);
   useEffect(()=>clock.watch(el.current),[clock]);
-  return {el,control,update:clock.update,...frame(kind,control)};
+  return {el,control,update:clock.update,...timedFrame(kind,control)};
 }
