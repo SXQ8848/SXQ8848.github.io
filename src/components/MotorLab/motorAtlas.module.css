@@ -1,0 +1,95 @@
+.card {
+  --paper: #f9fcff;
+  --panel: #e6f1fc;
+  --ink: #192f47;
+  --muted: #465d75;
+  --trace: #086968;
+  --wire: #2c597d;
+  --line: #c6d8e8;
+  --tint: #e0f4ec;
+  margin: 1.5rem 0;
+  border: 1px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 16px;
+  padding: clamp(.75rem, 2vw, 1.2rem);
+  font-size: .95rem;
+  font-variant-numeric: tabular-nums;
+  container-type: inline-size;
+}
+:global(html[data-theme='dark']) .card {
+  --paper: #0e2035;
+  --panel: #1a3553;
+  --ink: #eef7ff;
+  --muted: #b7cbe1;
+  --trace: #79efcf;
+  --wire: #a3c8e8;
+  --line: #344f69;
+  --tint: #164342;
+}
+.top, .controls, .phase { display: flex; gap: 8px; align-items: center; }
+.top { justify-content: space-between; margin-bottom: .65rem; flex-wrap: wrap; }
+.top b { font-size: 1.04rem; }
+.top span, .hint { font-size: .87rem; color: var(--muted); line-height: 1.65; }
+.hint { margin-top: .6rem; }
+.card svg { display: block; width: 100%; }
+.section { max-width: 670px; margin: auto; }
+.section text, .motion text { fill: var(--ink); font-weight: 600; font-size: 18px; }
+.motion text { font-size: 15px; }
+.card svg .white { fill: #fff; font-size: 14px; font-weight: 700; paint-order: stroke; stroke: #12233755; stroke-width: 1.2px; }
+.viewport { overflow-x: auto; overscroll-behavior-x: contain; }
+.card .viewport[data-zoom=true] svg { width: 1050px; max-width: none; }
+.card .viewport[data-zoom=true] .section { width: 950px; }
+.card button, .controls select {
+  font: inherit;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: 8px;
+  cursor: pointer !important;
+  padding: .36rem .75rem;
+  font-size: .9rem;
+}
+.card button:hover, .card button[aria-pressed=true], .controls button:first-child {
+  background: var(--trace);
+  border-color: var(--trace);
+  color: var(--paper);
+}
+.card .zoom { display: block; margin: 0 0 .7rem auto; color: var(--trace); }
+.card .top + .zoom { margin-top: -.3rem; }
+.player, .sheet + .list, .list + .sheet { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+.stage { display: grid; grid-template-columns: 46% 1fr; gap: 1rem; align-items: center; }
+.card .motion { max-width: 300px; margin: auto; }
+.readout { min-width: 0; }
+.readout > b { color: var(--trace); font-size: 1.08rem; display: block; }
+.readout > span { display: block; margin: .1rem 0 .7rem; }
+.phase { line-height: 1.6; font-size: .9rem; }
+.phase > span { position: relative; flex: 1; height: 10px; background: var(--panel); border-radius: 6px; }
+.phase i { position: absolute; border-radius: 5px; height: 100%; }
+.phase span::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; border-left: 1px solid var(--ink); }
+.phase output { text-align: right; min-width: 3.7em; }
+.seek { width: 100%; margin: .85rem 0 .5rem; accent-color: var(--trace); cursor: ew-resize !important; }
+.controls select { margin-left: auto; }
+.controls select option { color: var(--ink); background: var(--paper); }
+.card :is(button, input, select, [tabindex]):focus-visible { outline: 2px solid var(--trace); outline-offset: 2px; }
+.circuit {
+  background-image: radial-gradient(color-mix(in srgb, var(--line) 72%, transparent) .7px, transparent .9px);
+  background-size: 15px 15px;
+  font: 600 17px 'Segoe UI', system-ui, sans-serif;
+}
+.card .list { margin: .9rem 0; padding: 0; font-size: .905rem; }
+.list > div { display: grid; grid-template-columns: 26% 1fr; gap: 12px; padding: .75rem 0; border-top: 1px solid var(--line); }
+.list dt { color: var(--trace); font-weight: 700; }
+.list dd { margin: 0; }
+@container (max-width: 510px) {
+  .stage { grid-template-columns: minmax(0,1fr); gap: .5rem; }
+  .card .motion { max-width: 245px; }
+  .list > div { display: block; }
+  .list dt { margin-bottom: .2rem; }
+  .controls { gap: 4px; flex-wrap: wrap; }
+  .controls button, .controls select { font-size: .81rem; padding: .4rem .43rem; }
+  .card .viewport[data-zoom=true] .circuit { width: 740px; }
+  .card .viewport[data-zoom=true] .section { width: 600px; }
+  .top span { display: block; font-size: .81rem; }
+  .card .zoom { margin: 0 0 .55rem; font-size: .83rem; }
+}
