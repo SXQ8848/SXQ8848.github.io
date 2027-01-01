@@ -1,5 +1,8 @@
 import React from 'react';
 import { Zoom } from './MotorView';
+import Drive, {Controls} from './Drive';
+import {useDrive} from './useDrive';
+import {Trace} from './PowerFlow';
 import { parts, variants } from './parts';
 import css from './motorAtlas.module.css';
 
@@ -56,7 +59,7 @@ function Fault({y}) {
     <H x={188} y={y-20} label="R1  10k"/><T x={228} y={y-15} align="start" tone="var(--trace)">3V3</T></>;
 }
 
-function Brushed({cup}) {
+function Brushed({cup, current}) {
   return <>
     <Supply v={cup?6:12}/>
     <Chip name="U1 · DRV8876" h={411}
@@ -66,7 +69,8 @@ function Brushed({cup}) {
     <Input y={290} net="3V3"/><Input y={334} net="MCU · EN"/>
     <Input y={378} net="GND"/><Input y={422} net={cup?'DAC · 1.0 V':'DAC · 1.5 V'}/>
     <Fault y={510}/>
-    <Wire d="M504 205H669V218M669 272V285H504"/>
+    <Trace i={current} d="M504 205H669V218" arrow={[601,205,0]}/>
+    <Trace i={current} d="M669 272V285H504" arrow={[601,285,180]}/>
     <circle cx="669" cy="245" r="27" fill="var(--tint)" stroke="var(--trace)" strokeWidth="2"/>
     <T x="669" y="251" align="middle">M</T><T x="707" y="251">M1</T>
     <Wire d="M504 316H590V327M590 375V386H504M504 440H573M621 440H696"/>
@@ -91,7 +95,7 @@ function Brushed({cup}) {
   </>;
 }
 
-function Bipolar() {
+function Bipolar({currents}) {
   const ins=[[203,'STEP','MCU · STEP'],[243,'DIR','MCU · DIR'],[283,'MODE2','3V3'],[323,'MODE1/0','GND'],
     [363,'nSLEEP','MCU · WAKE'],[403,'nRESET','MCU · RESET'],[443,'nENBL','MCU · DIS'],[483,'DECAY','NC'],
     [523,'AVREF','REF · 1.2 V'],[563,'BVREF','REF · 1.2 V']];
@@ -102,7 +106,8 @@ function Bipolar() {
     {ins.map(([y,pin,net])=>pin==='DECAY'?<g key={pin}><Wire d="M268 483h-35m-6 -6l12 12m0 -12l-12 12"/><T x="182" y="489">悬空</T></g>:<Input key={pin} y={y} net={net}/>)}
     <Fault y={638}/>
     {[204,311].map((y,i)=><g key={y} transform={'translate(504 '+y+')'}>
-      <Wire d="M0 0H149V5a8.5 8.5 0 0 1 0 17a8.5 8.5 0 0 1 0 17a8.5 8.5 0 0 1 0 17v5H0"/>
+      <Trace i={currents[i]} d="M0 0H149V5a8.5 8.5 0 0 1 0 17a8.5 8.5 0 0 1 0 17a8.5 8.5 0 0 1 0 17v5H0" arrow={[79,0,0]}/>
+      <Trace i={currents[i]} d="M134 61H14" arrow={[77,61,180]}/>
       <T x={169} y={36}>M1 · {i?'B':'A'}</T>
     </g>)}
     <Wire d="M504 409H577V417M577 465V473H504"/>
@@ -147,29 +152,20 @@ function Inverter() {
     <H cap x={589} y={370} label="C5  1 µF"/><Earth x={669} y={370}/>
     <T x={680} y={438}>3V3</T><Dot x={571} y={432}/><V cap x={571} y={472} label="C6  100 nF"/><Earth x={571} y={496}/>
     <T x={387} y={479} align="middle">AGND · PGND · PAD</T><Wire d="M386 490v10"/><Earth x={386} y={500}/>
-    <T x={22} y={555} tone="var(--trace)">VM</T><Wire d="M63 549H668"/>
-    {['A','B','C'].map((p,i)=>
-      <g transform={'translate('+(166+251*i)+' 0)'} key={p}>
-        <Dot x={0} y={549}/><Wire d="M0 549V572M0 640V692M0 760V786M0 834V853"/>
-        <Mos x={0} y={606} id={'Q'+(i*2+1)} gate={'RG'+(i*2+1)}/>
-        <Mos x={0} y={726} id={'Q'+(i*2+2)} gate={'RG'+(i*2+2)}/>
-        <T x={-115} y={612} align="end">GH{p}</T><T x={-115} y={732} align="end">GL{p}</T>
-        <Wire d="M-48 666H39M-45 775H0M-45 843H0"/>
-        <Dot x={0} y={666}/><Dot x={0} y={775}/><Dot x={0} y={843}/>
-        <T x={-55} y={672} align="end">SH{p}</T><T x={46} y={672} tone="var(--trace)">M1·{'UVW'[i]}</T>
-        <V x={0} y={810} label={'RS'+(i+1)}/>
-        <T x={-52} y={781} align="end">SP{p}</T><T x={-52} y={849} align="end">SN{p}</T><Earth x={0} y={853}/>
-      </g>)}
-    <T x={390} y={908} align="middle" tone="var(--trace)">U1 的 SOA / SOB / SOC → MCU 三路同步 ADC</T>
-    <rect x="50" y="935" width="680" height="174" rx="10" stroke="var(--wire)" fill="none" strokeDasharray="7 5"/>
-    {['U','V','W'].map((phase,i)=>
-      <g transform={'translate('+(166+251*i)+' 0)'} key={phase}>
-        <T x="0" y="965" align="middle" tone="var(--trace)">M1·{phase}</T>
-        <Wire d="M0 974V987a8.5 8.5 0 0 1 0 17a8.5 8.5 0 0 1 0 17a8.5 8.5 0 0 1 0 17V1053"/>
-      </g>)}
-    <Wire d="M166 1053H668"/><Dot x={417} y={1053}/>
-    <T x={390} y={1089} align="middle">M1 · 三相绕组星形连接，公共中性点悬浮</T>
+    <T x="390" y="550" align="middle">U1 · GH / GL → RG1～RG6　　SOA / SOB / SOC → MCU 的 ADC</T>
   </>;
+}
+
+function DriverPins({kind,step,height,title}) {
+  const drive=useDrive(kind);
+  return <div ref={drive.el} data-playing={drive.control.play} style={{'--speed':(.75/drive.control.rate)+'s'}}>
+    <Zoom title="电路图">
+      <svg viewBox={'0 0 780 '+height} className={css.circuit} role="img" aria-label={title}>
+        {step ? <Bipolar currents={drive.state.currents}/> : <Brushed cup={kind==='coreless'} current={drive.legs[0].i}/>}
+      </svg>
+    </Zoom>
+    <Controls kind={kind} drive={drive}/>
+  </div>;
 }
 
 function Feedback({kind}) {
@@ -260,20 +256,22 @@ export default function Schematic({kind}) {
   const data = variants[kind];
   const content = (name,height,element) => <div className={css.sheet}>
     <div className={css.top}><b>{name}</b><span>同名网络相连</span></div>
-    <Zoom title="电路图">
+    {element ? <Zoom title="电路图">
       <svg viewBox={'0 0 780 '+height} className={css.circuit} role="img" aria-label={name}>{element}</svg>
-    </Zoom>
+    </Zoom> : <DriverPins kind={kind} title={name} height={height} step={step}/>}
   </div>;
   const list = rows => <dl className={css.list}>{rows.map(([ref,text])=>
     <div key={ref}><dt>{ref}</dt><dd>{text}</dd></div>)}</dl>;
   return <div className={css.card} data-circuit={kind}>
-    {content(data.name,step?820:dc?kind==='brushed'?610:840:1128,
-      step ? <Bipolar/> : dc ? <Brushed cup={kind==='coreless'}/> : <Inverter/>)}
+    <Drive kind={kind} detail/>
+    <div className={css.hint}>{dc||step ? 'Q 编号只用于说明芯片内部开关。' : 'GH、GL、SH、SP、SN 都接 U1 的同名引脚。三相共用悬浮星点 N。'}</div>
+    {content(data.name,step?820:dc?kind==='brushed'?610:840:580,step||dc?null:<Inverter/>)}
     <div className={css.hint}>{data.path}</div>
-    {list(parts[step?'stepper':dc?'dc':'bridge'])}
+    {dc || step || kind==='bldc' ? list(parts[step?'stepper':dc?'dc':'bridge']) :
+      <details className={css.shared}><summary>三相桥各元件的作用（与第 2 章相同）</summary>{list(parts.bridge)}</details>}
     {!step&&!dc && content(data.sub,data.height,<Feedback kind={kind}/>)}
     {list(data.parts)}
-    <div className={css.hint}>图中 k、M 表示 kΩ、MΩ。示例省略主控最小系统、接插件和部分保护网络。元件额定值与热设计需按实物复核。{' '}
+    <div className={css.hint}>
       <a href={'https://www.ti.com/lit/ds/symlink/'+(step?'drv8825':dc?'drv8876':'drv8323')+'.pdf'}>驱动器手册</a>
       {data.source && <> · <a href={data.source}>接口器件资料</a></>}
     </div>

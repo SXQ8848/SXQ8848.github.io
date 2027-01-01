@@ -33,7 +33,7 @@ function RotorMark({r}) {
   return <path d={'M'+(r-10)+' -6L'+r+' 0L'+(r-10)+' 6Z'} stroke="#212c45" strokeWidth="1" fill="#fff" />;
 }
 
-function Commutator({ angle, current, cup }) {
+function Commutator({ angle, current, cup, polarity }) {
   const inRight = current > 0;
   return <>
     <circle r="127" fill={yoke}/><circle r="114" fill="var(--paper)" />
@@ -59,7 +59,7 @@ function Commutator({ angle, current, cup }) {
       <Shaft />
     </g>
     {repeat(2,i=><g><rect x="39" y="-7" width="17" height="14" rx="2" fill="#243549" stroke="#b8cee2"/>
-      <text x="47" y="5" className={css.white} textAnchor="middle">{i?'−':'+'}</text></g>)}
+      <text x="47" y="5" className={css.white} textAnchor="middle">{polarity[i]}</text></g>)}
   </>;
 }
 

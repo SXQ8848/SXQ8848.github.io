@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { commutation, drivePoint, examples, wheelFields } from './design';
+import { drivePoint, examples, wheelFields } from './design';
 import s from './styles.module.css';
 
 function Choice({ label, items, active, select }) {
@@ -21,66 +21,6 @@ function Drawing({ children, ...props }) {
       </div>
       {zoom && <small className={s.pan}>左右滑动查看电路细节</small>}
     </>
-  );
-}
-
-function Switch({ closed, y, label }) {
-  return (
-    <g transform={'translate(0 ' + y + ')'} className={closed ? s.on : s.off}>
-      <path d={'M0 -50V-18M0 18V50M0 18L' + (closed ? 0 : 21) + ' -18'} />
-      <circle cy="-18" r="4" /><circle cy="18" r="4" />
-      <text x="-14" y="5" textAnchor="end">{label}</text>
-    </g>
-  );
-}
-
-const states = [
-  ['正转', '+-', '10', '电源 → Q1 → 电机 → Q4 → 地。'],
-  ['反转', '-+', '01', '电源 → Q3 → 电机 → Q2 → 地。'],
-  ['滑行', 'ZZ', '00', '四个开关关断。原有电流经续流路径衰减，之后转子靠惯性滑行。'],
-  ['制动', '--', '11', '两只下管导通，电机两端短接。旋转产生的电流形成制动力矩。'],
-];
-
-export function Bridge({ three = false }) {
-  const [index, setIndex] = useState(0);
-  const pattern = three ? commutation[index] : states[index][1];
-  const phases = 'UVW';
-  const high = phases[pattern.indexOf('+')];
-  const low = phases[pattern.indexOf('-')];
-  const idle = phases[pattern.indexOf('Z')];
-  const label = three ? '六步换相' : 'H 桥开关状态';
-  const lines = three ? [78, 245, 412] : [100, 420];
-  const choices = three ? commutation.map((_, i) => String(i + 1)) : states.map(row => row[0]);
-  return (
-    <figure className={s.lab}>
-      <div className={s.top}><b>{label}</b><span className={s.legend}>粗线为导通支路</span></div>
-      <Choice label={label} items={choices} active={index} select={setIndex} />
-      <Drawing viewBox="0 0 520 262" className={s.circuit} role="img" aria-label={label + ' · ' + choices[index]}>
-        <path d="M44 31H472M44 231H472M260 231v10m-14 0h28m-23 6h18m-13 6h8" />
-        <text x="260" y="21" textAnchor="middle">+ VM</text>
-        {lines.map((x, i) =>
-          <g key={x} transform={'translate(' + x + ' 0)'}>
-            <Switch closed={pattern[i] === '+'} y={81} label={three ? phases[i] + 'H' : 'Q' + (2*i + 1)} />
-            <Switch closed={pattern[i] === '-'} y={181} label={three ? phases[i] + 'L' : 'Q' + (2*i + 2)} />
-            <circle cy="131" r="4" fill="currentColor" />
-            {three && <g className={pattern[i] === 'Z' ? s.off : s.on}>
-              <path d="M0 131H34" /><circle cx="34" cy="131" r="4" />
-              <text x="44" y="137">{phases[i]} {pattern[i]}</text>
-            </g>}
-          </g>)}
-        {!three && <g className={index === 2 ? s.off : s.on}>
-          <path d="M100 131H225M295 131H420" /><circle cx="260" cy="131" r="35" />
-          <text x="260" y="138" textAnchor="middle" fontSize="23">M</text>
-          <text x="145" y="116" textAnchor="middle">OUT1</text><text x="375" y="116" textAnchor="middle">OUT2</text>
-          {index < 2 && <path transform={index ? 'rotate(180 260 191)' : undefined} d="M218 191H302l-9 -7m9 7l-9 7" />}
-        </g>}
-      </Drawing>
-      <figcaption aria-live="polite">
-        {three ? <>第 {index + 1} 步　<b>{high} 相流入，{low} 相流出，{idle} 相悬空</b>。电流经 {high}H、绕组和 {low}L 返回母线负端。</>
-          : <><b>IN1 / IN2 = {states[index][2].split('').join(' / ')}</b>　{states[index][3]}</>}
-      </figcaption>
-      <small>{three ? 'H 为上管，L 为下管，Z 为高阻。U、V、W 端接三相电机。' : '采用 DRV8876 的双输入 PWM 模式，图中 Q1～Q4 为内部开关示意。'}仅画导通状态，省略体二极管、PWM 关断区间与死区。</small>
-    </figure>
   );
 }
 

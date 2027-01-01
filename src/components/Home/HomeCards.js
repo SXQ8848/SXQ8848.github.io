@@ -1,43 +1,25 @@
 import React from 'react';
+import Link from '@docusaurus/Link';
 import styles from './HomeCards.module.css';
 
-const CARDS = [
-  {
-    icon: '📖',
-    title: '学习 & 积累',
-    subtitle: 'Learning & Knowledge',
-    desc: '知识 · 笔记 · 教程',
-    href: '/docs/learning/intro',
-  },
-  {
-    icon: '☕',
-    title: '生活 & 折腾',
-    subtitle: 'Life & Tinkering',
-    desc: '日常 · DIY · 折腾',
-    href: '/docs/life/intro',
-  },
-  {
-    icon: '✨',
-    title: '关于',
-    subtitle: 'About',
-    desc: '关于我和这个站',
-    href: '/about',
-  },
+const notes = [
+  ['motors', '电机的原理与应用', '换相、驱动电路与选型'],
+  ['Communication_protocol', '通信协议与通信标准', 'SPI、I²C、CAN、I²S、PDM'],
+  ['schematic-basics', '原理图设计入门', '提纲，待补充'],
 ];
 
 export default function HomeCards() {
   return (
-    <section className={styles.section}>
-      <div className={styles.grid}>
-        {CARDS.map((card) => (
-          <a key={card.href} href={card.href} className={styles.card}>
-            <div className={styles.cardIcon}>{card.icon}</div>
-            <h2 className={styles.cardTitle}>{card.title}</h2>
-            <p className={styles.cardSubtitle}>{card.subtitle}</p>
-            <p className={styles.cardDesc}>{card.desc}</p>
-          </a>
-        ))}
-      </div>
+    <section className={styles.notes} aria-labelledby="hardware">
+      <h2 id="hardware">硬件笔记</h2>
+      <ul>
+        {notes.map(([slug,title,topic])=>
+          <li key={slug}>
+            <Link to={'/docs/learning/hardware/'+slug}>
+              <strong>{title}</strong><span>{topic}</span>
+            </Link>
+          </li>)}
+      </ul>
     </section>
   );
 }
