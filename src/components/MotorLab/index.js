@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { drivePoint, examples, wheelFields } from './design';
+import { compareGearmotor, drivePoint, examples, gearmotors, wheelFields } from './design';
 import s from './styles.module.css';
 
 function Choice({ label, items, active, select }) {
@@ -95,6 +95,32 @@ export function Stepper() {
   );
 }
 
+function GearmotorComparison({ point }) {
+  const scale = Math.max(point.wheelRpm, ...gearmotors.map(motor => motor.freeRpm));
+  const width = rpm => (100 * rpm / scale) + '%';
+  return <div className={s.compare}>
+    <b>试选减速电机 · Pololu 25D LP，12 V</b>
+    <small>每轮需要 {Number(point.wheelTorque.toPrecision(3))} N·m，竖线标出目标 {Number(point.wheelRpm.toPrecision(3))} rpm。绿色表示估算带载转速，灰蓝色延伸至空载转速。</small>
+    <ul aria-live="polite" aria-label="三款减速电机的轮端转速对比">
+      {gearmotors.map(motor => {
+        const { rpm, reason } = compareGearmotor(point, motor);
+        return <li key={motor.id} data-gear={motor.id}>
+          <div><a href={'https://www.pololu.com/product/' + motor.id + '/specs'} target="_blank" rel="noopener noreferrer">#{motor.id}</a>　{motor.ratio}∶1</div>
+          <div className={s.track} aria-hidden="true">
+            <span style={{ width: width(motor.freeRpm) }} />
+            <span style={{ width: width(rpm ?? 0) }} />
+            <i style={{ left: width(point.wheelRpm) }} />
+          </div>
+          <div className={s.speed}><strong>{rpm === undefined ? '—' : rpm.toFixed(1)}</strong> / {motor.freeRpm} rpm</div>
+          <small>外推堵转 {motor.stallKgCm} kgf·cm</small>
+          <span>{reason}</span>
+        </li>;
+      })}
+    </ul>
+    <small>按各型号自带的齿轮箱直接接车轮，只取上面的单轮扭矩和车轮转速。修改自设减速比和传动效率只影响上方电机轴的计算。点击型号可查原始规格。</small>
+  </div>;
+}
+
 export function WheelLab() {
   const [input, setInput] = useState(examples[0]);
   const point = drivePoint(input);
@@ -117,6 +143,7 @@ export function WheelLab() {
             <span>{label}</span><strong data-drive={key}>{Number(point[key].toPrecision(4))} <small>{unit}</small></strong>
           </div>)}
         </div>}
+      {!point.error && <GearmotorComparison point={point} />}
       <figcaption>假设两只驱动轮均分牵引力，直线向上爬坡。功率按目标车速与加速度同时出现的工况计算。未含转动惯量、原地转向、越障冲击和电机本身损耗。</figcaption>
     </figure>
   );

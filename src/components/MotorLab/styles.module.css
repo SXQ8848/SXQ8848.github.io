@@ -109,6 +109,35 @@
 .metrics { border-radius: 3px; background: var(--tint); padding: 1rem; overflow-wrap: anywhere; }
 .metrics strong { color: var(--trace); display: block; font-size: 1.12rem; }
 .metrics span { color: var(--muted); font-size: .85rem; }
+.compare { margin-top: 1.25rem; overflow-wrap: anywhere; }
+.compare small { display: block; }
+.compare ul { margin: .65rem 0; padding: 0; list-style: none; }
+.compare li {
+  display: grid;
+  grid-template-columns: 10rem minmax(0, 1fr) 8.6rem;
+  align-items: center;
+  gap: .15rem .85rem;
+  padding: .65rem 0;
+  border-block-start: 1px solid var(--border);
+}
+.compare li > span { grid-column: 2 / -1; font-size: .88rem; }
+.speed { text-align: right; }
+.compare li a, .compare strong { color: var(--trace); font-weight: 700; }
+.track { position: relative; height: .75rem; }
+.track span { position: absolute; left: 0; height: 100%; background: var(--border); }
+.track span + span { background: var(--trace); }
+.track i {
+  position: absolute;
+  inset-block: -4px;
+  border-left: 2px solid var(--ink);
+  margin-left: -1px;
+  box-shadow: 0 0 0 1px var(--paper);
+}
+@media (max-width: 1050px) {
+  .compare li { grid-template-columns: 1fr auto; font-size: .87rem; gap: .4rem; }
+  .compare li > span, .compare li > small, .track { grid-column: 1 / -1; }
+  .track { grid-row: 2; }
+}
 .error { color: var(--warning); margin-top: .7rem; }
 .slider input { display: block; width: 100%; margin: .8rem 0; accent-color: var(--trace); cursor: ew-resize !important; }
 .bars > div { gap: .8rem; }
@@ -140,5 +169,6 @@
   :global(article):has(.lab) h1 { font-size: 1.95rem; }
   :global(article):has(.lab) h2 { font-size: 1.55rem; }
   :global(article):has(.lab) h3 { font-size: 1.24rem; }
+  :global(article):has(.lab) h4 { font-size: 1.12rem; }
   :global(article):has(.lab) :is(th, td) { font-size: .88rem; padding: .5em; }
 }

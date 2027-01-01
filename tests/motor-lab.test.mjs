@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { commutation, drivePoint, examples } from '../src/components/MotorLab/design.js';
+import { commutation, compareGearmotor, drivePoint, examples, gearmotors } from '../src/components/MotorLab/design.js';
 
 const close = (a, b, delta = 1e-9) => assert.ok(Math.abs(a - b) < delta, a + ' ≠ ' + b);
 
@@ -43,6 +43,31 @@ test('a stationary load on a slope requires torque at zero mechanical power', ()
   close(p.force, 4 * 9.81 / 2);
   assert.ok(p.torque > 0);
   assert.equal(p.power, 0);
+});
+
+test('12 V catalog motors compare at the wheel, independent of the hypothetical gearbox', () => {
+  const shortlist = input => gearmotors.map(motor => compareGearmotor(drivePoint(input), motor));
+  const initial = shortlist(examples[0]);
+  assert.deepEqual(initial.map(m => m.rpm.toFixed(1)), ['96.7', '65.2', '50.9']);
+  assert.match(initial[0].reason, /待测温升/);
+  for (const m of initial.slice(1)) assert.match(m.reason, /空载/);
+  assert.deepEqual(shortlist({ ...examples[0], ratio: '1', efficiency: '100' }), initial);
+  const slow = shortlist({ ...examples[0], speed: '0.2' });
+  assert.match(slow[1].reason, /待测温升/);
+  assert.match(slow[2].reason, /带载转速/);
+  for (const m of shortlist(examples[1])) {
+    assert.equal(m.rpm, undefined);
+    assert.match(m.reason, /堵转/);
+  }
+});
+
+test('check speed, current and gear limits without extending the line past stall', () => {
+  const assess = (wheelTorque, wheelRpm = 1) => compareGearmotor({ wheelTorque, wheelRpm }, gearmotors[0]);
+  close(assess(0).rpm, 120);
+  assert.match(assess(0.07, 0).reason, /静止/);
+  assert.match(assess(0.14).reason, /电流/);
+  assert.match(assess(0.4).reason, /连续负载/);
+  assert.equal(assess(4.8 * 0.0980665).rpm, undefined);
 });
 
 test('missing or invalid inputs never display stale values', () => {
